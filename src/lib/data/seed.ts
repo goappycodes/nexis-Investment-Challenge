@@ -56,7 +56,7 @@ export function createSeedState(quotes: Quotes, now = new Date()): AppState {
       if (!q) continue;
       const t = startMs + (si * 3 + k * 5) * 3_600_000 * 0.25;
       const entry = round2(
-        q.source === "mock" ? mockPrice(inst, t) : q.price * (0.94 + rand(si * 17 + k) * 0.08),
+        q.source.startsWith("mock") ? mockPrice(inst, t) : q.price * (0.94 + rand(si * 17 + k) * 0.08),
       );
       const budget = config.startingCash * (0.08 + rand(si * 7 + k) * 0.14);
       let qty = budget / entry;
@@ -151,7 +151,7 @@ function backfillHistory(state: AppState, quotes: Quotes, from: number, to: numb
   const priceAt = (symbol: string, t: number, entryT: number, entryP: number) => {
     const inst = getInstrument(symbol)!;
     const q = quotes.get(symbol)!;
-    if (q.source === "mock") return mockPrice(inst, t);
+    if (q.source.startsWith("mock")) return mockPrice(inst, t);
     const f = Math.min(1, Math.max(0, (t - entryT) / Math.max(1, to - entryT)));
     return entryP + (q.price - entryP) * f;
   };

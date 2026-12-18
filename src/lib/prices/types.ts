@@ -10,6 +10,8 @@ export type Quote = {
   asOf: string;
   /** Which provider produced the quote. Shown in the UI so nobody mistakes mock data for live data. */
   source: string;
+  /** Live feed briefly unavailable: this is the last good (or a simulated) price. Trading is paused on it. */
+  stale?: boolean;
 };
 
 /**

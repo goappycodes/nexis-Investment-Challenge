@@ -82,6 +82,9 @@ export function applyOp(state: AppState, op: Op, actor: Actor, quotes: engine.Qu
   try {
     switch (op.kind) {
       case "trade": {
+        // Never fill at a last-known or stand-in price while the live feed is down.
+        if (quotes.get(op.req.symbol)?.stale)
+          return { ok: false, error: "The live price for this instrument is briefly unavailable. Try again in a minute.", status: 503 };
         const r = engine.placeTrade(state, me!, op.req, quotes, now);
         return r.ok ? { ok: true, state: r.state, events: r.events, txn: r.txn } : r;
       }

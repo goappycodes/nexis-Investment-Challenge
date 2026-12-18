@@ -8,6 +8,21 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · mot
 >
 > **Storage:** Supabase (shared Postgres) when `NEXT_PUBLIC_BACKEND=supabase`; otherwise local mode in the browser. In Supabase mode every action runs on the server against the same game engine, each browser keeps an offline copy, and a full backup is stored in the database before any reset, removal, restore or settings change. See [docs/SUPABASE.md](docs/SUPABASE.md).
 
+## Prices
+
+All free, no API keys. Each quote shows its source in the app (**Live**, **NAV**, **Sim** or **Paused**).
+
+| Asset class | Source |
+|---|---|
+| NSE equities and ETFs | Yahoo Finance (`SYMBOL.NS`), may be delayed up to 15 min |
+| Mutual funds | AMFI daily NAV via mfapi.in |
+| Gold, silver | COMEX futures × live USD/INR, per gram / kg, plus 6% import duty |
+| Crude, natural gas | NYMEX futures × USD/INR, per barrel / mmBtu |
+| Copper, aluminium | COMEX futures × USD/INR, per kg |
+| Zinc | Simulated (no free live benchmark) |
+
+The whole board is fetched in one batched call and shared for 15 s. If a live feed drops, the last good price (kept in Supabase) is shown as **Paused** and trading on that instrument waits until the feed returns, so nobody can trade on a stale price.
+
 ## Sign in
 
 | Who | Where | Demo credentials |

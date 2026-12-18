@@ -229,15 +229,18 @@ export function MarketPills({ markets, dark = false }: { markets?: MarketStatus[
   );
 }
 
-export function SourceTag({ source }: { source?: string }) {
+export function SourceTag({ source, stale }: { source?: string; stale?: boolean }) {
   if (!source) return null;
-  const sim = source === "mock";
+  const kind = stale ? "stale" : source.startsWith("mock") ? "sim" : source.includes("NAV") ? "nav" : "live";
+  const look = {
+    sim: ["Sim", "bg-amber-100 text-amber-800", "Simulated price: no free live feed for this instrument"],
+    stale: ["Paused", "bg-zinc-200 text-zinc-700", "Live feed briefly unavailable: showing the last known price. Trading resumes when it returns."],
+    nav: ["NAV", "bg-sky-100 text-sky-800", `Price source: ${source}`],
+    live: ["Live", "bg-emerald-100 text-emerald-800", `Price source: ${source} (may be delayed up to 15 min)`],
+  }[kind];
   return (
-    <span
-      title={sim ? "Simulated price until a licensed live feed is connected" : `Price source: ${source}`}
-      className={`rounded-md px-1.5 py-px text-[9px] font-bold uppercase tracking-wider ${sim ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}
-    >
-      {sim ? "Sim" : "NAV"}
+    <span title={look[2]} className={`rounded-md px-1.5 py-px text-[9px] font-bold uppercase tracking-wider ${look[1]}`}>
+      {look[0]}
     </span>
   );
 }

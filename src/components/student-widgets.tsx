@@ -110,7 +110,7 @@ export function HoldingsCard({ positions, limit }: { positions: Position[]; limi
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate font-medium">{p.name}</span>
-                      <SourceTag source={q?.source} />
+                      <SourceTag source={q?.source} stale={q?.stale} />
                     </div>
                     <div className="num text-xs text-muted">
                       {formatQty(p.qty)} {p.unit}s · avg {formatINR(p.avgCost)}

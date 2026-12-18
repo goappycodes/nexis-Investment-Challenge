@@ -158,7 +158,7 @@ function InstrumentRow({ inst, selected, heldQty, onSelect }: { inst: Instrument
             {heldQty ? <span className="rounded-md bg-ink px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-white">Held</span> : null}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted">
-            {inst.exchange} · {inst.symbol.replace("MF-", "AMFI ")} <SourceTag source={q?.source} />
+            {inst.exchange} · {inst.symbol.replace("MF-", "AMFI ")} <SourceTag source={q?.source} stale={q?.stale} />
           </div>
         </div>
         {q ? (
