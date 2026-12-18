@@ -212,7 +212,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
       kind: "success",
       icon: side === "BUY" ? "▲" : "▼",
       title: `${side === "BUY" ? "Bought" : "Sold"} ${formatQty(qty)} ${inst.unit}${qty === 1 ? "" : "s"} of ${inst.name}`,
-      body: `Filled at ${formatINR(r.txn.price)} · ${formatINR(Math.abs(r.txn.cashFlow), { whole: true })} ${side === "BUY" ? "debited" : "credited"}`,
+      body: r.txn ? `Filled at ${formatINR(r.txn.price)} · ${formatINR(Math.abs(r.txn.cashFlow), { whole: true })} ${side === "BUY" ? "debited" : "credited"}` : undefined,
       action: { label: "Portfolio", onClick: () => router.push("/") },
     });
     setReview(false);

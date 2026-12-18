@@ -41,3 +41,9 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# local secrets
+supabase.txt
+
+.vercel
+.env*

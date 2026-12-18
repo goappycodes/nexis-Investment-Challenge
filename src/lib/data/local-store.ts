@@ -8,9 +8,11 @@ import type { AppState, Session } from "./types";
  * before the UI updates, so a refresh, crash or redeploy never loses progress.
  * Rolling backups (last 6) protect against bad imports and resets.
  */
-const STATE_KEY = "nexis.outclass.state.v1";
+/** Supabase mode keeps a separate offline cache so it never mixes with local-mode data. */
+export const REMOTE = process.env.NEXT_PUBLIC_BACKEND === "supabase";
+const STATE_KEY = REMOTE ? "nexis.outclass.cache.v1" : "nexis.outclass.state.v1";
 const BACKUP_KEY = "nexis.outclass.backups.v1";
-const SESSION_KEY = "nexis.outclass.session.v1";
+const SESSION_KEY = REMOTE ? "nexis.outclass.remote-session.v1" : "nexis.outclass.session.v1";
 const QUOTES_KEY = "nexis.outclass.quotes.v1";
 
 const BACKUP_EVERY_MS = 30 * 60_000;
@@ -21,7 +23,7 @@ export type Backup = { at: string; reason: string; state: AppState };
 type Listener = () => void;
 
 /** Fill in fields added after a state was first saved, so old saves keep working. */
-function migrate(raw: unknown): AppState | null {
+export function migrate(raw: unknown): AppState | null {
   if (!raw || typeof raw !== "object") return null;
   const s = raw as AppState;
   if (s.version !== 1 || !Array.isArray(s.students)) return null;
@@ -154,6 +156,16 @@ class LocalStore {
     const state = migrate(JSON.parse(text));
     if (!state) throw new Error("This file is not a valid challenge backup.");
     return this.commit(state, { backup: "Before import" });
+  }
+
+  /** Supabase mode: store the latest server copy for instant paint and offline viewing (no backups). */
+  cache(next: AppState | null) {
+    if (next) {
+      if (!this.write(STATE_KEY, next)) return false;
+    } else localStorage.removeItem(STATE_KEY);
+    this.state = next;
+    this.emit();
+    return true;
   }
 
   setSession(s: Session | null) {

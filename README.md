@@ -6,7 +6,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · mot
 
 > **Prices:** mutual fund NAVs are real (AMFI via mfapi.in). Equities, ETFs, bullion and commodities use a **simulated** feed (tagged `SIM`) until a licensed data source is chosen. See [docs/RESEARCH.md](docs/RESEARCH.md).
 >
-> **Storage:** local mode. Everything is saved instantly to the browser (localStorage) with 6 rolling backups, JSON export/import, and protection against quota errors. Progress survives refreshes and redeploys on that device. Shared multi-device data arrives with Supabase: see [docs/SUPABASE.md](docs/SUPABASE.md).
+> **Storage:** Supabase (shared Postgres) when `NEXT_PUBLIC_BACKEND=supabase`; otherwise local mode in the browser. In Supabase mode every action runs on the server against the same game engine, each browser keeps an offline copy, and a full backup is stored in the database before any reset, removal, restore or settings change. See [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## Sign in
 
@@ -48,7 +48,9 @@ Environment variables: see [`.env.example`](.env.example). On Vercel set at leas
 
 ```
 src/lib/data/engine.ts      pure state transitions: trades, XP, badges, quests, snapshots, admin ops
-src/lib/data/local-store.ts localStorage persistence, backups, migrations, cross-tab sync
+src/lib/data/local-store.ts localStorage persistence (local mode) and offline cache (Supabase mode)
+src/lib/data/ops.ts         every challenge action, shared by browser and server
+src/lib/db/store.ts         Supabase load → engine → diff → atomic write, with optimistic locking
 src/lib/data/seed.ts        demo roster and history
 src/lib/game/               levels & leagues, achievements, daily quests
 src/lib/portfolio.ts        positions (average cost), valuation, trade rules, costs
@@ -58,11 +60,11 @@ src/proxy.ts                guards /faculty
 src/components/providers/   app state, quotes polling, snackbars
 src/app/(student)/          home, trade, leaderboard, rewards, history
 src/app/faculty/            console + login
-supabase/migrations/        Postgres schema with RLS and an atomic place_trade()
+supabase/migrations/        Postgres schema, RLS lockdown, get_state() and apply_changes()
 ```
 
 ## Roadmap
 
 1. **Price source**: pick a licensed feed (see research doc), add an adapter in `src/lib/prices/`, switch with `PRICE_PROVIDER_*`.
-2. **Supabase**: run the migration, add the env vars, swap the local store for the Supabase adapter ([guide](docs/SUPABASE.md)).
+2. **Supabase**: connected. Run the migration on a new project and set the env vars ([guide](docs/SUPABASE.md)).
 3. Update the 2027 NSE/MCX holiday lists from the official circulars.

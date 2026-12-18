@@ -7,10 +7,12 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/providers/app";
 import { useSnackbar } from "@/components/providers/snackbar";
 import { Avatar, Button, Logo, Segmented, Skeleton } from "@/components/ui";
+import { DEMO_PIN } from "@/lib/data/seed";
 import { formatCompactINR } from "@/lib/format";
 
 export default function StudentLoginPage() {
-  const { state, session, loginStudent } = useApp();
+  const { roster, session, loginStudent, backend } = useApp();
+  const [pending, setPending] = useState<string | null>(null);
   const router = useRouter();
   const snack = useSnackbar();
   const [mode, setMode] = useState<"demo" | "pin">("demo");
@@ -20,13 +22,16 @@ export default function StudentLoginPage() {
     if (session?.role === "faculty") router.replace("/faculty");
   }, [session, router]);
 
-  const enter = (rollNo: string, pin: string) => {
-    const r = loginStudent(rollNo, pin);
+  const enter = async (rollNo: string, pin: string) => {
+    if (pending) return false;
+    setPending(rollNo);
+    const r = await loginStudent(rollNo, pin);
+    setPending(null);
     if (!r.ok) {
       snack.show({ kind: "error", title: "Couldn't sign you in", body: r.error });
       return false;
     }
-    const s = state?.students.find((x) => x.rollNo === rollNo);
+    const s = roster?.find((x) => x.rollNo === rollNo.toUpperCase());
     snack.show({ kind: "success", icon: "👋", title: `Welcome, ${s?.name.split(" ")[0] ?? "investor"}`, body: "Markets are waiting." });
     router.replace("/");
     return true;
@@ -86,7 +91,7 @@ export default function StudentLoginPage() {
           <AnimatePresence mode="wait">
             {mode === "demo" ? (
               <motion.div key="demo" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="mt-5">
-                {!state ? (
+                {!roster ? (
                   <div className="grid grid-cols-2 gap-2.5">
                     {Array.from({ length: 6 }).map((_, i) => (
                       <Skeleton key={i} className="h-[68px] rounded-2xl" />
@@ -94,13 +99,15 @@ export default function StudentLoginPage() {
                   </div>
                 ) : (
                   <div className="grid max-h-[46vh] grid-cols-2 gap-2.5 overflow-y-auto pr-1">
-                    {state.students.map((s, i) => (
+                    {roster.map((s, i) => (
                       <motion.button
                         key={s.id}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.03 }}
-                        onClick={() => enter(s.rollNo, s.pin)}
+                        onClick={() => enter(s.rollNo, s.pin || DEMO_PIN)}
+                        disabled={Boolean(pending)}
+                        aria-busy={pending === s.rollNo}
                         className="group flex items-center gap-3 rounded-2xl border border-line-soft bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-md"
                       >
                         <Avatar name={s.name} hue={s.hue} size={38} />
@@ -112,7 +119,7 @@ export default function StudentLoginPage() {
                     ))}
                   </div>
                 )}
-                <p className="mt-3 text-xs text-muted">Demo accounts share this device. Every PIN is <b className="text-ink">1234</b>.</p>
+                <p className="mt-3 text-xs text-muted">{backend === "supabase" ? "Demo accounts are shared by everyone." : "Demo accounts live on this device."} Every demo PIN is <b className="text-ink">1234</b>.</p>
               </motion.div>
             ) : (
               <motion.div key="pin" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
@@ -133,7 +140,7 @@ export default function StudentLoginPage() {
   );
 }
 
-function PinForm({ onSubmit }: { onSubmit: (roll: string, pin: string) => boolean }) {
+function PinForm({ onSubmit }: { onSubmit: (roll: string, pin: string) => Promise<boolean> }) {
   const [roll, setRoll] = useState("");
   const [pin, setPin] = useState(["", "", "", ""]);
   const [shake, setShake] = useState(0);
@@ -144,9 +151,9 @@ function PinForm({ onSubmit }: { onSubmit: (roll: string, pin: string) => boolea
     if (shake) refs.current[0]?.focus();
   }, [shake]);
 
-  const submit = (digits = pin) => {
+  const submit = async (digits = pin) => {
     if (!roll.trim() || digits.some((d) => !d)) return;
-    if (!onSubmit(roll.trim().toUpperCase(), digits.join(""))) {
+    if (!(await onSubmit(roll.trim().toUpperCase(), digits.join("")))) {
       setShake((s) => s + 1);
       setPin(["", "", "", ""]);
       refs.current[0]?.focus();

@@ -55,24 +55,44 @@ function safeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-export type FacultySession = { email: string; name: string; exp: number };
-
-export async function createFacultyToken(email: string, name: string) {
-  const payload: FacultySession = { email, name, exp: Math.floor(Date.now() / 1000) + MAX_AGE_S };
-  const body = b64url(enc.encode(JSON.stringify(payload)));
+/** Sign any small JSON payload; `typ` keeps student and faculty tokens apart. */
+async function signToken(payload: object) {
+  const body = b64url(enc.encode(JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + MAX_AGE_S })));
   return `${body}.${await hmac(body)}`;
 }
 
-export async function verifyFacultyToken(token: string | undefined | null): Promise<FacultySession | null> {
+async function verifyToken<T extends { exp: number; typ: string }>(token: string | undefined | null, typ: string): Promise<T | null> {
   if (!token) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig || !safeEqual(sig, await hmac(body))) return null;
   try {
-    const payload = JSON.parse(new TextDecoder().decode(fromB64url(body))) as FacultySession;
-    return payload.exp > Date.now() / 1000 ? payload : null;
+    const payload = JSON.parse(new TextDecoder().decode(fromB64url(body))) as T;
+    return payload.typ === typ && payload.exp > Date.now() / 1000 ? payload : null;
   } catch {
     return null;
   }
+}
+
+export type FacultySession = { typ: "faculty"; email: string; name: string; exp: number };
+
+export function createFacultyToken(email: string, name: string) {
+  return signToken({ typ: "faculty", email, name });
+}
+
+export function verifyFacultyToken(token: string | undefined | null) {
+  return verifyToken<FacultySession>(token, "faculty");
+}
+
+/** Student session (Supabase mode): signed after the server checks roll number + PIN. */
+export const STUDENT_COOKIE = "nx_student";
+export type StudentSession = { typ: "student"; sid: string; name: string; exp: number };
+
+export function createStudentToken(sid: string, name: string) {
+  return signToken({ typ: "student", sid, name });
+}
+
+export function verifyStudentToken(token: string | undefined | null) {
+  return verifyToken<StudentSession>(token, "student");
 }
 
 /** Constant-time-ish credential check (compares HMACs, not raw strings). */

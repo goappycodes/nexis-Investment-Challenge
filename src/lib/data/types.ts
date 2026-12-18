@@ -50,6 +50,10 @@ export type AppState = {
   game: Record<string, GameState>;
   history: Record<string, ValuePoint[]>;
   activity: ActivityEvent[];
+  /** Supabase mode: server revision this copy was read at. */
+  rev?: number;
+  /** Supabase mode: when the last value snapshot was recorded (ISO). */
+  snapshotAt?: string | null;
 };
 
 /** What a user action produced, so the UI can celebrate it. */

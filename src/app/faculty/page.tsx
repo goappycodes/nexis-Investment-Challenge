@@ -10,8 +10,8 @@ import { useRankings, type RankRow } from "@/components/providers/selectors";
 import { useSnackbar } from "@/components/providers/snackbar";
 import { AnimatedNumber, Avatar, Logo, MarketPills, Segmented } from "@/components/ui";
 import { download, toCsv } from "@/lib/csv";
-import * as engine from "@/lib/data/engine";
-import { localStore, type Backup } from "@/lib/data/local-store";
+import { localStore, migrate, type Backup } from "@/lib/data/local-store";
+import type { AppState } from "@/lib/data/types";
 import { DEMO_PIN } from "@/lib/data/seed";
 import type { ChallengeConfig } from "@/lib/config";
 import { formatAgo, formatCompactINR, formatINR, formatIST, formatPct, formatQty } from "@/lib/format";
@@ -201,7 +201,7 @@ function Modal({ open, onClose, title, children }: { open: boolean; onClose: () 
 /* ---------------- Overview ---------------- */
 
 function Overview({ rows, markets, goStudents }: { rows: RankRow[]; markets?: Parameters<typeof MarketPills>[0]["markets"]; goStudents: () => void }) {
-  const { state, commit } = useApp();
+  const { state, act } = useApp();
   const snack = useSnackbar();
   const s = state!;
   const aum = rows.reduce((a, r) => a + r.summary.totalValue, 0);
@@ -211,8 +211,9 @@ function Overview({ rows, markets, goStudents }: { rows: RankRow[]; markets?: Pa
   const badges = rows.reduce((a, r) => a + r.badges, 0);
   const activeToday = rows.filter((r) => s.game[r.student.id]?.lastCheckIn === today).length;
 
-  const setFrozen = (v: boolean) => {
-    commit((st) => engine.updateConfig(st, { tradingFrozen: v }), v ? "Before freeze" : undefined);
+  const setFrozen = async (v: boolean) => {
+    const r = await act({ kind: "updateConfig", patch: { tradingFrozen: v } });
+    if (!r.ok) return snack.show({ kind: "error", title: "Couldn't change trading", body: r.error });
     snack.show({ kind: v ? "info" : "success", icon: v ? "❄" : "▶", title: v ? "Trading frozen for everyone" : "Trading resumed", body: v ? "Students can still view portfolios." : "Orders are open again." });
   };
 
@@ -371,7 +372,7 @@ function Students({ rows }: { rows: RankRow[] }) {
 }
 
 function StudentDrawer({ row, onClose }: { row: RankRow | null; onClose: () => void }) {
-  const { commit, quotes } = useApp();
+  const { act } = useApp();
   const snack = useSnackbar();
   const [xp, setXp] = useState("50");
   const [reason, setReason] = useState("Great viva answer");
@@ -469,8 +470,9 @@ function StudentDrawer({ row, onClose }: { row: RankRow | null; onClose: () => v
               <DarkButton
                 variant="lime"
                 disabled={!Number(xp) || !reason.trim()}
-                onClick={() => {
-                  commit((s) => engine.awardXp(s, row.student.id, Math.min(1000, Number(xp)), reason.trim(), quotes));
+                onClick={async () => {
+                  const r = await act({ kind: "awardXp", id: row.student.id, amount: Math.min(1000, Number(xp)), reason: reason.trim() });
+                  if (!r.ok) return snack.show({ kind: "error", title: "Couldn't award XP", body: r.error });
                   snack.show({ kind: "xp", title: `+${xp} XP to ${row.student.name.split(" ")[0]}`, body: reason });
                 }}
               >
@@ -483,8 +485,9 @@ function StudentDrawer({ row, onClose }: { row: RankRow | null; onClose: () => v
               <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="New 4-digit PIN" className="field-dark num" inputMode="numeric" />
               <DarkButton
                 disabled={pin.length !== 4}
-                onClick={() => {
-                  commit((s) => engine.setPin(s, row.student.id, pin));
+                onClick={async () => {
+                  const r = await act({ kind: "setPin", id: row.student.id, pin });
+                  if (!r.ok) return snack.show({ kind: "error", title: "Couldn't set PIN", body: r.error });
                   setPin("");
                   snack.show({ kind: "success", title: "PIN updated" });
                 }}
@@ -507,13 +510,13 @@ function StudentDrawer({ row, onClose }: { row: RankRow | null; onClose: () => v
                     <DarkButton onClick={() => setConfirm(null)}>Cancel</DarkButton>
                     <DarkButton
                       variant="primary"
-                      onClick={() => {
-                        const label = `Before ${confirm} of ${row.student.rollNo}`;
-                        if (confirm === "reset") commit((s) => engine.resetStudent(s, row.student.id), label);
-                        else {
-                          commit((s) => engine.removeStudent(s, row.student.id), label);
-                          onClose();
+                      onClick={async () => {
+                        const r = await act(confirm === "reset" ? { kind: "resetStudent", id: row.student.id } : { kind: "removeStudent", id: row.student.id });
+                        if (!r.ok) {
+                          setConfirm(null);
+                          return snack.show({ kind: "error", title: `Couldn't ${confirm} this student`, body: r.error });
                         }
+                        if (confirm === "remove") onClose();
                         snack.show({ kind: "info", title: confirm === "reset" ? "Student reset" : "Student removed", body: "Restore it from Data → Backups if needed." });
                         setConfirm(null);
                       }}
@@ -541,7 +544,7 @@ function StudentDrawer({ row, onClose }: { row: RankRow | null; onClose: () => v
 }
 
 function AddStudent({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { commit } = useApp();
+  const { act } = useApp();
   const snack = useSnackbar();
   const [name, setName] = useState("");
   const [roll, setRoll] = useState("");
@@ -552,17 +555,16 @@ function AddStudent({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Modal open={open} onClose={onClose} title="Add a student">
       <form
         className="space-y-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          try {
-            commit((s) => engine.addStudent(s, { name, rollNo: roll, pin }));
+          const r = await act({ kind: "addStudent", name, rollNo: roll, pin });
+          if (!r.ok) setError(r.error);
+          else {
             snack.show({ kind: "success", icon: "👋", title: `${name} added`, body: `Roll ${roll.toUpperCase()} · PIN ${pin}` });
             setName("");
             setRoll("");
             setError(null);
             onClose();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not add student.");
           }
         }}
       >
@@ -592,7 +594,7 @@ function AddStudent({ open, onClose }: { open: boolean; onClose: () => void }) {
 /* ---------------- Settings ---------------- */
 
 function Settings({ config }: { config: ChallengeConfig }) {
-  const { commit } = useApp();
+  const { act } = useApp();
   const snack = useSnackbar();
   const [c, setC] = useState(config);
   const set = <K extends keyof ChallengeConfig>(k: K, v: ChallengeConfig[K]) => setC((p) => ({ ...p, [k]: v }));
@@ -658,12 +660,13 @@ function Settings({ config }: { config: ChallengeConfig }) {
               <DarkButton onClick={() => setC(config)}>Discard</DarkButton>
               <DarkButton
                 variant="primary"
-                onClick={() => {
+                onClick={async () => {
                   if (c.endDate < c.startDate) {
                     snack.show({ kind: "error", title: "End date is before start date" });
                     return;
                   }
-                  commit((s) => engine.updateConfig(s, c), "Before settings change");
+                  const r = await act({ kind: "updateConfig", patch: c });
+                  if (!r.ok) return snack.show({ kind: "error", title: "Settings not saved", body: r.error });
                   snack.show({ kind: "success", title: "Settings saved", body: "Students see the new rules immediately." });
                 }}
               >
@@ -679,21 +682,43 @@ function Settings({ config }: { config: ChallengeConfig }) {
 
 /* ---------------- Data ---------------- */
 
+type BackupRow = { key: string; at: string; reason: string; ref: number; students?: number; trades?: number };
+
 function DataTab({ rows }: { rows: RankRow[] }) {
-  const { state } = useApp();
+  const { state, act, backend, track, sync } = useApp();
+  const remote = backend === "supabase";
   const snack = useSnackbar();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [backups, setBackups] = useState<Backup[]>([]);
+  const [backups, setBackups] = useState<BackupRow[]>([]);
   const [confirmAll, setConfirmAll] = useState(false);
   const [usage, setUsage] = useState(0);
-  const { commit } = useApp();
 
   useEffect(() => {
-    // Storage reads are client-only; refresh whenever the state changes.
+    // Refresh the backup list whenever the data changes.
+    if (remote) {
+      let live = true;
+      fetch("/api/backups", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d: { backups?: { id: number; at: string; reason: string }[] }) => live && setBackups((d.backups ?? []).map((b) => ({ key: String(b.id), at: b.at, reason: b.reason, ref: b.id }))))
+        .catch(() => {});
+      return () => {
+        live = false;
+      };
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setBackups(localStore.backups());
+    setBackups(localStore.backups().map((b: Backup, i) => ({ key: b.at, at: b.at, reason: b.reason, ref: i, students: b.state.students.length, trades: b.state.transactions.length })));
     setUsage(localStore.usage());
-  }, [state]);
+  }, [state?.rev, state?.updatedAt, remote]);
+
+  const restore = async (b: BackupRow) => {
+    if (remote) {
+      const res = await track(fetch("/api/backups", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: b.ref }) })).catch(() => null);
+      const body = res ? await res.json().catch(() => ({})) : {};
+      if (!res?.ok) return snack.show({ kind: "error", title: "Restore failed", body: body.error ?? "Check your connection." });
+      await sync();
+    } else if (!localStore.restore(b.ref)) return snack.show({ kind: "error", title: "Restore failed" });
+    snack.show({ kind: "success", title: "Snapshot restored", body: "Current data was backed up first." });
+  };
 
   const stamp = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -723,8 +748,15 @@ function DataTab({ rows }: { rows: RankRow[] }) {
     snack.show({ kind: "success", title: "All trades exported" });
   };
 
-  const exportBackup = () => {
-    download(`outclass-backup-${stamp}.json`, JSON.stringify(state), "application/json");
+  const exportBackup = async () => {
+    let full: AppState | null | undefined = state;
+    if (remote) {
+      // The live view keeps only recent chart points: fetch the complete copy.
+      const res = await track(fetch("/api/backups?full=1", { cache: "no-store" })).catch(() => null);
+      full = res?.ok ? ((await res.json()).state as AppState) : null;
+      if (!full) return snack.show({ kind: "error", title: "Backup failed", body: "Couldn't reach the database." });
+    }
+    download(`outclass-backup-${stamp}.json`, JSON.stringify(full), "application/json");
     snack.show({ kind: "success", title: "Full backup downloaded", body: "Keep it safe. You can import it on any device." });
   };
 
@@ -749,22 +781,36 @@ function DataTab({ rows }: { rows: RankRow[] }) {
 
         <Panel>
           <PanelTitle kicker="Where data lives" title="Storage" />
-          <div className="flex items-start gap-3 rounded-2xl bg-white/5 p-4">
-            <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400" />
-            <div className="text-sm">
-              <div className="font-semibold">Local mode: saved in this browser</div>
-              <p className="mt-1 text-white/55">
-                Every change saves instantly to this device and survives refreshes and redeploys. Supabase is not connected yet, so other devices don&apos;t see this data.
-              </p>
+          {remote ? (
+            <div className="flex items-start gap-3 rounded-2xl bg-white/5 p-4">
+              <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-lime" />
+              <div className="text-sm">
+                <div className="font-semibold">Supabase: shared cloud database</div>
+                <p className="mt-1 text-white/55">
+                  Every trade is saved on the server and seen on every device. Each browser also keeps an offline copy, and a full backup is stored in the database before any reset, removal, restore or settings change.
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="mt-3 flex justify-between text-xs text-white/45">
-            <span>Used</span>
-            <span className="num">{(usage / 1024).toFixed(0)} KB of ~5,000 KB</span>
-          </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full bg-lime" style={{ width: `${Math.min(100, (usage / (5 * 1024 * 1024)) * 100)}%` }} />
-          </div>
+          ) : (
+            <>
+              <div className="flex items-start gap-3 rounded-2xl bg-white/5 p-4">
+                <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400" />
+                <div className="text-sm">
+                  <div className="font-semibold">Local mode: saved in this browser</div>
+                  <p className="mt-1 text-white/55">
+                    Every change saves instantly to this device and survives refreshes and redeploys. Supabase is not connected, so other devices don&apos;t see this data.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 flex justify-between text-xs text-white/45">
+                <span>Used</span>
+                <span className="num">{(usage / 1024).toFixed(0)} KB of ~5,000 KB</span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-lime" style={{ width: `${Math.min(100, (usage / (5 * 1024 * 1024)) * 100)}%` }} />
+              </div>
+            </>
+          )}
         </Panel>
 
         <Panel>
@@ -782,7 +828,10 @@ function DataTab({ rows }: { rows: RankRow[] }) {
                 e.target.value = "";
                 if (!f) return;
                 try {
-                  localStore.importJson(await f.text());
+                  const imported = migrate(JSON.parse(await f.text()));
+                  if (!imported) throw new Error("This file is not a valid challenge backup.");
+                  const r = await act({ kind: "replaceAll", state: imported, reason: "Before import" });
+                  if (!r.ok) throw new Error(r.error);
                   snack.show({ kind: "success", title: "Backup imported", body: "Your previous data was saved as an automatic backup." });
                 } catch (err) {
                   snack.show({ kind: "error", title: "Import failed", body: err instanceof Error ? err.message : "Unreadable file." });
@@ -793,27 +842,25 @@ function DataTab({ rows }: { rows: RankRow[] }) {
           <h4 className="kicker mt-5 text-white/45">Automatic snapshots</h4>
           <ul className="mt-2 space-y-1">
             {backups.length ? (
-              backups.map((b, i) => (
-                <li key={b.at} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm hover:bg-white/4">
+              backups.map((b) => (
+                <li key={b.key} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm hover:bg-white/4">
                   <span>
                     <span className="font-medium">{b.reason}</span>
                     <span className="block text-xs text-white/45">
-                      {formatIST(b.at)} · {b.state.students.length} students · {b.state.transactions.length} trades
+                      {formatIST(b.at)}
+                      {b.students != null ? ` · ${b.students} students · ${b.trades} trades` : ""}
                     </span>
                   </span>
                   <button
                     className="shrink-0 rounded-lg bg-white/8 px-2.5 py-1 text-xs font-semibold hover:bg-white/15"
-                    onClick={() => {
-                      localStore.restore(i);
-                      snack.show({ kind: "success", title: "Snapshot restored", body: "Current data was backed up first." });
-                    }}
+                    onClick={() => restore(b)}
                   >
                     Restore
                   </button>
                 </li>
               ))
             ) : (
-              <li className="px-3 py-2 text-sm text-white/45">Snapshots are taken every 30 minutes and before risky actions.</li>
+              <li className="px-3 py-2 text-sm text-white/45">{remote ? "A snapshot is saved before every reset, removal, restore or settings change." : "Snapshots are taken every 30 minutes and before risky actions."}</li>
             )}
           </ul>
         </Panel>
@@ -831,9 +878,10 @@ function DataTab({ rows }: { rows: RankRow[] }) {
                 <DarkButton onClick={() => setConfirmAll(false)}>Cancel</DarkButton>
                 <DarkButton
                   variant="primary"
-                  onClick={() => {
-                    commit((s) => engine.resetAll(s), "Before reset all");
+                  onClick={async () => {
+                    const r = await act({ kind: "resetAll" });
                     setConfirmAll(false);
+                    if (!r.ok) return snack.show({ kind: "error", title: "Reset failed", body: r.error });
                     snack.show({ kind: "info", title: "Challenge reset", body: "Restore from Backups if this was a mistake." });
                   }}
                 >

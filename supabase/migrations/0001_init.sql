@@ -1,218 +1,212 @@
 -- OUTCLASS · ₹1 Crore Challenge: Supabase schema
--- Mirrors the local-mode AppState (src/lib/data/types.ts) so data can be
--- imported from a faculty JSON backup without reshaping.
 --
--- Roles: every signed-in user has a row in public.profiles with role
--- 'student' or 'faculty'. Students see their own trades and the public
--- leaderboard; faculty see and manage everything.
+-- The Next.js server is the only client: it signs students and faculty in,
+-- runs the game engine (src/lib/data/engine.ts) and writes through
+-- apply_changes(), which commits every change of one action in a single
+-- transaction. Row-level security is enabled with no policies, so the public
+-- (publishable/anon) key can read or write nothing; the server uses the
+-- secret key.
 
-create extension if not exists pgcrypto;
-
--- ---------------------------------------------------------------- config
-create table public.challenge_config (
-  id                   smallint primary key default 1 check (id = 1), -- single row
-  name                 text        not null default 'OUTCLASS · ₹1 Crore Challenge',
-  starting_cash        numeric(16,2) not null default 10000000,
-  start_date           date        not null,
-  end_date             date        not null,
-  trading_frozen       boolean     not null default false,
-  allow_short          boolean     not null default false,
-  costs_enabled        boolean     not null default true,
-  brokerage_bps        numeric(8,2) not null default 3,
-  brokerage_cap        numeric(10,2) not null default 20,
-  slippage_bps         numeric(8,2) not null default 5,
-  enforce_market_hours boolean     not null default true,
-  max_position_pct     numeric(5,2) not null default 0,
-  announcement         text        not null default '',
-  updated_at           timestamptz not null default now(),
-  check (end_date >= start_date)
+-- ---------------------------------------------------------------- tables
+create table public.app_meta (
+  id         smallint primary key default 1 check (id = 1),
+  rev        bigint      not null default 0,          -- bumps on every change; clients poll it
+  config     jsonb       not null,                    -- ChallengeConfig
+  snapshot_at timestamptz,                            -- last portfolio-value snapshot
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
--- -------------------------------------------------------------- profiles
-create table public.profiles (
-  id         uuid primary key references auth.users (id) on delete cascade,
-  role       text not null default 'student' check (role in ('student', 'faculty')),
+create table public.students (
+  id         text primary key,
+  roll_no    text not null unique,
   name       text not null,
-  roll_no    text unique,                      -- students only, e.g. OC26-01
-  hue        smallint not null default 220 check (hue between 0 and 360),
-  cash       numeric(16,2) not null default 10000000 check (cash >= 0),
-  joined_at  timestamptz not null default now()
+  cash       numeric(16,2) not null check (cash >= 0),
+  pin_hash   text not null,
+  hue        smallint not null default 220,
+  joined_at  timestamptz not null default now(),
+  demo       boolean not null default false,
+  game       jsonb not null default '{}'::jsonb,      -- XP, streak, badges, quests, XP log
+  rev        integer not null default 0,              -- optimistic lock: no lost updates
+  created_at timestamptz not null default now()
 );
-create index on public.profiles (role);
 
-create or replace function public.is_faculty()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.profiles where id = auth.uid() and role = 'faculty');
-$$;
-
--- ---------------------------------------------------------- transactions
 create table public.transactions (
-  id          uuid primary key default gen_random_uuid(),
-  student_id  uuid not null references public.profiles (id) on delete cascade,
+  id          text primary key,
+  student_id  text not null references public.students (id) on delete cascade,
   symbol      text not null,
   side        text not null check (side in ('BUY', 'SELL')),
   qty         numeric(18,4) not null check (qty > 0),
-  price       numeric(16,4) not null check (price > 0),   -- fill price incl. slippage
+  price       numeric(16,4) not null check (price > 0),
+  quote_price numeric(16,4) not null,
   fees        numeric(12,2) not null default 0,
-  cash_flow   numeric(16,2) not null,                       -- negative for buys
-  quote_price numeric(16,4),                                -- reference price before slippage
-  quote_src   text,                                         -- mock | mfapi | ...
-  at          timestamptz not null default now()
+  cash_flow   numeric(16,2) not null,
+  at          timestamptz not null
 );
-create index on public.transactions (student_id, at desc);
+create index transactions_student_at on public.transactions (student_id, at);
 
--- ---------------------------------------------------------- gamification
-create table public.game_state (
-  student_id         uuid primary key references public.profiles (id) on delete cascade,
-  xp                 integer not null default 0,
-  streak             integer not null default 0,
-  last_check_in      date,
-  visit_days         date[] not null default '{}',
-  leaderboard_days   date[] not null default '{}',
-  quests_done        jsonb  not null default '{}'::jsonb   -- { "2026-12-18": ["any-trade", ...] }
+-- Portfolio value over time, one row per student (the engine thins it to 1,500 points).
+create table public.student_history (
+  student_id text primary key references public.students (id) on delete cascade,
+  points     jsonb not null default '[]'::jsonb       -- [{ t: epoch ms, v: value }]
 );
 
-create table public.achievements (
-  student_id     uuid not null references public.profiles (id) on delete cascade,
-  achievement_id text not null,
-  unlocked_at    timestamptz not null default now(),
-  primary key (student_id, achievement_id)
-);
-
-create table public.xp_log (
-  id         bigint generated always as identity primary key,
-  student_id uuid not null references public.profiles (id) on delete cascade,
-  amount     integer not null,
-  reason     text not null,
-  at         timestamptz not null default now()
-);
-create index on public.xp_log (student_id, at desc);
-
--- Portfolio value snapshots for charts and 24h rank movement.
-create table public.value_history (
-  student_id uuid not null references public.profiles (id) on delete cascade,
-  t          timestamptz not null,
-  v          numeric(16,2) not null,
-  primary key (student_id, t)
-);
-
--- Public trading-floor feed.
 create table public.activity (
-  id         uuid primary key default gen_random_uuid(),
-  student_id uuid not null references public.profiles (id) on delete cascade,
-  kind       text not null check (kind in ('trade','achievement','levelup','bonus','join','quest')),
+  id         text primary key,
+  student_id text not null references public.students (id) on delete cascade,
+  kind       text not null,
   icon       text not null default '',
   text       text not null,
-  at         timestamptz not null default now()
+  at         timestamptz not null
 );
-create index on public.activity (at desc);
+create index activity_at on public.activity (at desc);
 
--- ------------------------------------------------------------------ RLS
-alter table public.challenge_config enable row level security;
-alter table public.profiles         enable row level security;
-alter table public.transactions     enable row level security;
-alter table public.game_state       enable row level security;
-alter table public.achievements     enable row level security;
-alter table public.xp_log           enable row level security;
-alter table public.value_history    enable row level security;
-alter table public.activity         enable row level security;
+-- Full snapshots taken before resets, removals, imports and restores.
+create table public.backups (
+  id     bigint generated always as identity primary key,
+  at     timestamptz not null default now(),
+  reason text not null,
+  state  jsonb not null
+);
 
--- Everyone signed in can read the rules, the roster (leaderboard needs
--- names and cash) and public game data; only faculty can change them.
-create policy "config readable"   on public.challenge_config for select to authenticated using (true);
-create policy "config faculty"    on public.challenge_config for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
+alter table public.app_meta        enable row level security;
+alter table public.students        enable row level security;
+alter table public.transactions    enable row level security;
+alter table public.student_history enable row level security;
+alter table public.activity        enable row level security;
+alter table public.backups         enable row level security;
 
-create policy "profiles readable" on public.profiles for select to authenticated using (true);
-create policy "profiles faculty"  on public.profiles for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
+-- ------------------------------------------------------------- helpers
+create or replace function public.iso(ts timestamptz)
+returns text language sql immutable as $$
+  select to_char(ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+$$;
 
--- Trades: the leaderboard values portfolios, so holdings are visible to the
--- batch (as on most contest platforms). Writes only via place_trade().
-create policy "trades readable"   on public.transactions for select to authenticated using (true);
-create policy "trades faculty"    on public.transactions for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
+-- ----------------------------------------------------------- get_state
+-- Whole challenge as one JSON document in the engine's AppState shape.
+-- p_history: 'all' = every point, 'self' = only p_student's history,
+-- 'recent' = p_student's full history + everyone's last 26 hours.
+create or replace function public.get_state(p_history text default 'recent', p_student text default null)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when m.id is null then null else jsonb_build_object(
+    'version', 1,
+    'rev', m.rev,
+    'createdAt', iso(m.created_at),
+    'updatedAt', iso(m.updated_at),
+    'snapshotAt', iso(m.snapshot_at),
+    'config', m.config,
+    'students', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', s.id, 'rollNo', s.roll_no, 'name', s.name, 'cash', s.cash, 'pin', s.pin_hash,
+        'hue', s.hue, 'joinedAt', iso(s.joined_at), 'demo', s.demo, 'rev', s.rev
+      ) order by s.created_at, s.roll_no) from students s), '[]'::jsonb),
+    'game', coalesce((select jsonb_object_agg(s.id, s.game) from students s), '{}'::jsonb),
+    'transactions', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'studentId', t.student_id, 'symbol', t.symbol, 'side', t.side, 'qty', t.qty,
+        'price', t.price, 'quotePrice', t.quote_price, 'fees', t.fees, 'cashFlow', t.cash_flow, 'at', iso(t.at)
+      ) order by t.at, t.id) from transactions t), '[]'::jsonb),
+    'activity', coalesce((
+      select jsonb_agg(x.j order by x.at desc) from (
+        select a.at, jsonb_build_object('id', a.id, 'at', iso(a.at), 'studentId', a.student_id,
+                                        'kind', a.kind, 'icon', a.icon, 'text', a.text) j
+        from activity a order by a.at desc limit 300) x), '[]'::jsonb),
+    'history', coalesce((
+      select jsonb_object_agg(h.student_id,
+        case
+          when p_history = 'all' or h.student_id = p_student then h.points
+          else coalesce((select jsonb_agg(e) from jsonb_array_elements(h.points) e
+                         where (e->>'t')::bigint >= (extract(epoch from now() - interval '26 hours') * 1000)::bigint), '[]'::jsonb)
+        end)
+      from student_history h
+      where p_history in ('all', 'recent') or h.student_id = p_student), '{}'::jsonb)
+  ) end
+  from (select 1) one left join app_meta m on m.id = 1;
+$$;
 
--- XP and streaks change only through the server (service role), so students cannot edit their own score.
-create policy "game readable"     on public.game_state   for select to authenticated using (true);
-create policy "game faculty"      on public.game_state   for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
-
-create policy "badges readable"   on public.achievements for select to authenticated using (true);
-create policy "badges faculty"    on public.achievements for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
-
-create policy "xp own read"       on public.xp_log       for select to authenticated using (student_id = auth.uid() or public.is_faculty());
-create policy "xp faculty"        on public.xp_log       for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
-
-create policy "history readable"  on public.value_history for select to authenticated using (true);
-create policy "history faculty"   on public.value_history for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
-
-create policy "activity readable" on public.activity     for select to authenticated using (true);
-create policy "activity faculty"  on public.activity     for all    to authenticated using (public.is_faculty()) with check (public.is_faculty());
-
--- ------------------------------------------------------------ trading RPC
--- Atomic order placement. The app server validates market hours, lot sizes
--- and the price (from its quote feed) and calls this with the service role;
--- the row lock stops two quick orders from overspending.
-create or replace function public.place_trade(
-  p_student uuid, p_symbol text, p_side text, p_qty numeric,
-  p_price numeric, p_fees numeric, p_quote_price numeric, p_quote_src text
-) returns public.transactions
-language plpgsql security definer set search_path = public as $$
+-- ------------------------------------------------------- apply_changes
+-- Applies one action's change-set atomically. Student rows carry the rev
+-- they were read at; if someone else changed that student in between, the
+-- whole action rolls back with SQLSTATE 40001 and the server retries it.
+create or replace function public.apply_changes(p jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
 declare
-  cfg   public.challenge_config;
-  bal   numeric;
-  held  numeric;
-  flow  numeric;
-  rec   public.transactions;
+  r jsonb;
+  n integer;
+  new_rev bigint;
 begin
-  select * into cfg from public.challenge_config where id = 1;
-  if cfg.trading_frozen then raise exception 'Trading is paused by the faculty.'; end if;
-
-  select cash into bal from public.profiles where id = p_student and role = 'student' for update;
-  if not found then raise exception 'Unknown student.'; end if;
-
-  flow := case when p_side = 'BUY' then -(p_qty * p_price + p_fees) else (p_qty * p_price - p_fees) end;
-
-  if p_side = 'BUY' and bal + flow < 0 then
-    raise exception 'Not enough cash for this order.';
+  if p ? 'init' then
+    insert into app_meta (id, config, created_at) values (1, p->'init', now()) on conflict (id) do nothing;
+    get diagnostics n = row_count;
+    if n = 0 then raise exception 'already initialised' using errcode = '40001'; end if;
   end if;
 
-  if p_side = 'SELL' and not cfg.allow_short then
-    select coalesce(sum(case when side = 'BUY' then qty else -qty end), 0) into held
-      from public.transactions where student_id = p_student and symbol = p_symbol;
-    if held < p_qty then raise exception 'You can only sell what you hold.'; end if;
+  if jsonb_typeof(p->'config') = 'object' then
+    update app_meta set config = p->'config' where id = 1;
   end if;
 
-  update public.profiles set cash = round(bal + flow, 2) where id = p_student;
+  delete from students where id in (select jsonb_array_elements_text(coalesce(p->'studentsDelete', '[]')));
 
-  insert into public.transactions (student_id, symbol, side, qty, price, fees, cash_flow, quote_price, quote_src)
-  values (p_student, p_symbol, p_side, p_qty, p_price, round(p_fees, 2), round(flow, 2), p_quote_price, p_quote_src)
-  returning * into rec;
-  return rec;
+  for r in select * from jsonb_array_elements(coalesce(p->'studentsUpsert', '[]')) loop
+    if jsonb_typeof(r->'expectRev') = 'number' then
+      update students set
+        roll_no = r->>'rollNo', name = r->>'name', cash = (r->>'cash')::numeric, pin_hash = r->>'pin',
+        hue = (r->>'hue')::smallint, demo = (r->>'demo')::boolean, game = r->'game', rev = rev + 1
+      where id = r->>'id' and rev = (r->>'expectRev')::integer;
+      get diagnostics n = row_count;
+      if n = 0 then raise exception 'student % changed concurrently', r->>'id' using errcode = '40001'; end if;
+    else
+      insert into students (id, roll_no, name, cash, pin_hash, hue, joined_at, demo, game)
+      values (r->>'id', r->>'rollNo', r->>'name', (r->>'cash')::numeric, r->>'pin', (r->>'hue')::smallint,
+              coalesce((r->>'joinedAt')::timestamptz, now()), (r->>'demo')::boolean, r->'game');
+    end if;
+  end loop;
+
+  delete from transactions where id in (select jsonb_array_elements_text(coalesce(p->'txnsDelete', '[]')));
+  insert into transactions (id, student_id, symbol, side, qty, price, quote_price, fees, cash_flow, at)
+  select x.id, x."studentId", x.symbol, x.side, x.qty, x.price, x."quotePrice", x.fees, x."cashFlow", x.at
+  from jsonb_to_recordset(coalesce(p->'txnsInsert', '[]')) as x(
+    id text, "studentId" text, symbol text, side text, qty numeric, price numeric,
+    "quotePrice" numeric, fees numeric, "cashFlow" numeric, at timestamptz)
+  on conflict (id) do nothing;
+
+  insert into student_history (student_id, points)
+  select key, value from jsonb_each(coalesce(p->'historyUpsert', '{}'))
+  on conflict (student_id) do update set points = excluded.points;
+
+  -- Resets wipe a student's whole feed, not just the entries the server loaded.
+  delete from activity where student_id in (select jsonb_array_elements_text(coalesce(p->'activityClear', '[]')));
+  insert into activity (id, student_id, kind, icon, text, at)
+  select x.id, x."studentId", x.kind, x.icon, x.text, x.at
+  from jsonb_to_recordset(coalesce(p->'activityInsert', '[]')) as x(
+    id text, "studentId" text, kind text, icon text, text text, at timestamptz)
+  where exists (select 1 from students s where s.id = x."studentId")
+  on conflict (id) do nothing;
+
+  if jsonb_typeof(p->'backup') = 'object' then
+    insert into backups (reason, state) values (p->'backup'->>'reason', p->'backup'->'state');
+    delete from backups where id not in (select id from backups order by id desc limit 30);
+  end if;
+
+  update app_meta set
+    rev = rev + 1,
+    updated_at = now(),
+    snapshot_at = case when (p->>'snapshot')::boolean then now() else snapshot_at end
+  where id = 1
+  returning rev into new_rev;
+  return new_rev;
 end;
 $$;
-revoke all on function public.place_trade from public, anon, authenticated;
 
--- New auth users become students by default; faculty are promoted by SQL:
---   update public.profiles set role = 'faculty', roll_no = null where id = '<uuid>';
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  insert into public.profiles (id, name, roll_no, cash)
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
-    new.raw_user_meta_data ->> 'roll_no',
-    coalesce((select starting_cash from public.challenge_config where id = 1), 10000000)
-  );
-  insert into public.game_state (student_id) values (new.id);
-  return new;
-end;
-$$;
-create trigger on_auth_user_created after insert on auth.users
-  for each row execute function public.handle_new_user();
+-- Only the server (service role / secret key) may call these.
+revoke all on function public.get_state(text, text) from public, anon, authenticated;
+revoke all on function public.apply_changes(jsonb) from public, anon, authenticated;
+grant execute on function public.get_state(text, text) to service_role;
+grant execute on function public.apply_changes(jsonb) to service_role;
 
--- Seed the single config row (edit the dates for your batch).
-insert into public.challenge_config (start_date, end_date)
-values ('2026-12-14', '2027-04-14')
-on conflict (id) do nothing;
-
--- Live leaderboard updates.
-alter publication supabase_realtime add table public.activity, public.transactions;
+-- Newer Supabase projects don't expose new tables automatically: only the
+-- server (service_role) may touch these. anon/authenticated get nothing.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+revoke all on all tables in schema public from anon, authenticated;
