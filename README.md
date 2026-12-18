@@ -1,54 +1,68 @@
-# 1 Crore Investment Challenge
+# OUTCLASS · ₹1 Crore Challenge
 
-A web app for a college investing challenge. Every student starts with **₹1,00,00,000** in virtual cash and builds a portfolio across Indian equities, ETFs, mutual funds, gold & silver and MCX commodities over a 4-month window. A live leaderboard ranks everyone, and faculty manage the challenge from an admin console.
+A NEXIS Semester 4 OUTCLASS project. Every student starts with **₹1,00,00,000** in virtual cash and builds a portfolio across Indian equities, ETFs, mutual funds, gold & silver and MCX commodities over a 4-month window. A live leaderboard, XP, levels, leagues, daily quests and badges keep it competitive; faculty run everything from a separate console.
 
-Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · deployed on Vercel.
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · motion · deployed on Vercel.
 
-> **Status: working scaffold / demo.** Mutual fund NAVs are real (AMFI via mfapi.in). Equities, ETFs, bullion and commodities use a **simulated** price feed (tagged `SIM` in the UI) until a licensed data feed is chosen. See [docs/RESEARCH.md](docs/RESEARCH.md). Data is held **in memory** and resets on every deploy.
+> **Prices:** mutual fund NAVs are real (AMFI via mfapi.in). Equities, ETFs, bullion and commodities use a **simulated** feed (tagged `SIM`) until a licensed data source is chosen. See [docs/RESEARCH.md](docs/RESEARCH.md).
+>
+> **Storage:** local mode. Everything is saved instantly to the browser (localStorage) with 6 rolling backups, JSON export/import, and protection against quota errors. Progress survives refreshes and redeploys on that device. Shared multi-device data arrives with Supabase: see [docs/SUPABASE.md](docs/SUPABASE.md).
 
-## What works today
+## Sign in
 
-- **Portfolio**: total value, cash, invested, current value, absolute & % return, today's change, realised P&L, allocation by asset class, holdings with average cost, transaction history.
-- **Trade**: searchable instrument list with live-polling prices, buy/sell ticket with estimated fill, brokerage and slippage. Enforces cash, no short selling, lot sizes, fractional rules, NSE/MCX hours (IST) and the challenge dates. Faculty freeze is also enforced.
-- **Leaderboard**: podium, rank by value / % return / today, badges, days-left countdown, refreshes every 15 s.
-- **Faculty console**: start/end dates, freeze trading, cost and market-hour toggles, short-selling toggle, per-instrument cap, reset one or all students, CSV export.
-- Indian number formatting (₹1,00,00,000 · ₹45.20 L · ₹1.02 Cr) and IST timestamps throughout. Mobile layout with a bottom tab bar.
+| Who | Where | Demo credentials |
+|---|---|---|
+| Students | `/login` | Tap a demo student, or roll number `OC26-01` … `OC26-10` with PIN `1234` |
+| Faculty | `/faculty/login` | `faculty@nexisschool.com` / `outclass2027` until `FACULTY_EMAIL` + `FACULTY_PASSWORD` are set |
+
+Faculty sessions are an HMAC-signed, httpOnly cookie checked by `src/proxy.ts`; login is throttled after 5 failures.
+
+## Features
+
+**Students**
+- Home: live portfolio value, overall and 24h return, value chart vs the ₹1 Cr line, rank, league, level and streak, daily quests, allocation, holdings with live price flashes.
+- Trade: search and filter 26 instruments, order ticket (bottom sheet on mobile) with quick-amount chips, estimated fill, brokerage and slippage, review → confirm, fresh-quote execution. Enforces cash, no shorting, lots, fractional rules, NSE/MCX hours (IST), challenge dates and faculty freeze.
+- Ranks: podium, sort by value / % return / last 24h / XP, rank-move arrows, leagues, live trading-floor feed.
+- Rewards: 10 levels, 17 badges (bronze/silver/gold), 3 daily quests, streak calendar, XP log.
+- History: holdings, filterable trades, own CSV export.
+
+**Faculty console** (dark NEXIS admin)
+- Overview: students, AUM, average return, trades today, badges, one-tap freeze, top 5, live activity.
+- Students: searchable roster, drill-down drawer (holdings, trades), award bonus XP, set PIN, reset or remove, add students.
+- Settings: dates, freeze, market hours, short selling, costs, position cap, announcement banner.
+- Data: results CSV and all-trades CSV for grading, JSON backup download/import, restore automatic snapshots, storage usage, reset all.
+
+**UX**: skeletons on every screen, a top "snake" progress bar for navigation and network work, snackbars for every outcome, confetti on badges and level-ups, reduced-motion support, Indian number formatting (₹1,00,00,000 · ₹45.20 L · ₹1.02 Cr), IST timestamps.
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm run build    # production build check
+npm run build
 ```
 
-Optional environment variables (see `.env.example`):
-
-| Variable | Purpose |
-|---|---|
-| `ADMIN_KEY` | Locks the faculty console and CSV export behind a key. **Set this on Vercel.** |
-| `CHALLENGE_START_DATE` / `CHALLENGE_END_DATE` | Default challenge window (YYYY-MM-DD, IST). |
-| `ENFORCE_MARKET_HOURS` | `false` to allow trading outside NSE/MCX hours (handy for demos). |
-| `PRICE_PROVIDER_<CLASS>` | Pick the price adapter per class: `EQUITY`, `ETF`, `MUTUAL_FUND`, `BULLION`, `COMMODITY`. Today: `mock` or `mfapi`. |
+Environment variables: see [`.env.example`](.env.example). On Vercel set at least `FACULTY_EMAIL`, `FACULTY_PASSWORD` and `AUTH_SECRET`.
 
 ## Code map
 
 ```
-src/lib/config.ts          challenge rules + exchange holiday lists
-src/lib/instruments.ts     tradable universe (real AMFI scheme codes for funds)
-src/lib/market-hours.ts    NSE / MCX / AMFI open-close logic in IST
-src/lib/prices/            PriceProvider adapters (mock, mfapi) + per-class routing
-src/lib/portfolio.ts       positions (average cost), valuation, trade rules
-src/lib/store.ts           DEMO in-memory store with seeded students
-src/app/api/*              quotes, portfolio, trade, leaderboard, admin, CSV export
-src/app/{page,trade,leaderboard,admin}   UI
+src/lib/data/engine.ts      pure state transitions: trades, XP, badges, quests, snapshots, admin ops
+src/lib/data/local-store.ts localStorage persistence, backups, migrations, cross-tab sync
+src/lib/data/seed.ts        demo roster and history
+src/lib/game/               levels & leagues, achievements, daily quests
+src/lib/portfolio.ts        positions (average cost), valuation, trade rules, costs
+src/lib/prices/             price adapters (mock, mfapi) + per-class routing
+src/lib/auth/faculty.ts     faculty credentials + signed session cookie
+src/proxy.ts                guards /faculty
+src/components/providers/   app state, quotes polling, snackbars
+src/app/(student)/          home, trade, leaderboard, rewards, history
+src/app/faculty/            console + login
+supabase/migrations/        Postgres schema with RLS and an atomic place_trade()
 ```
 
-## Roadmap to a real challenge
+## Roadmap
 
-1. **Decide the price source** (biggest decision; licensing, not code). Options and trade-offs are in [docs/RESEARCH.md](docs/RESEARCH.md). Then add an adapter in `src/lib/prices/` and switch it on with `PRICE_PROVIDER_*`.
-2. **Database**: Postgres (Neon via the Vercel Marketplace) with Drizzle or Prisma. Tables: `students`, `transactions`, `challenge_config`, `price_snapshots`. Replace `src/lib/store.ts`. Do trades in a transaction with a row lock on the student so two quick orders can't overspend.
-3. **Auth**: college Google sign-in (Auth.js), restricted to the college email domain, with a `faculty` role for `/admin`. Remove the demo student picker and take `studentId` from the session in `/api/trade`.
-4. **Price caching**: one cron (Vercel Cron) or a worker pulls quotes every N seconds into a cache, so 100 students polling never hit the data provider directly.
-5. **Daily snapshots** of each portfolio's value (cron at 15:35 IST and 23:59 IST) for rank-change arrows, return charts and fair end-of-challenge scoring.
-6. Update the 2027 NSE/MCX holiday lists from the official circulars.
+1. **Price source**: pick a licensed feed (see research doc), add an adapter in `src/lib/prices/`, switch with `PRICE_PROVIDER_*`.
+2. **Supabase**: run the migration, add the env vars, swap the local store for the Supabase adapter ([guide](docs/SUPABASE.md)).
+3. Update the 2027 NSE/MCX holiday lists from the official circulars.

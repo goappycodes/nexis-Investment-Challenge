@@ -60,6 +60,8 @@ export type Summary = {
 export function buildPositions(txns: Transaction[]) {
   const book = new Map<string, { qty: number; cost: number }>();
   let realizedPnl = 0;
+  /** Realised P&L of each sell, by transaction id. */
+  const sellPnl = new Map<string, number>();
   for (const t of [...txns].sort((a, b) => a.at.localeCompare(b.at))) {
     const p = book.get(t.symbol) ?? { qty: 0, cost: 0 };
     if (t.side === "BUY") {
@@ -67,14 +69,16 @@ export function buildPositions(txns: Transaction[]) {
       p.cost += -t.cashFlow; // includes fees
     } else {
       const avg = p.qty ? p.cost / p.qty : 0;
-      realizedPnl += t.cashFlow - avg * t.qty;
+      const pnl = t.cashFlow - avg * t.qty;
+      sellPnl.set(t.id, pnl);
+      realizedPnl += pnl;
       p.cost -= avg * t.qty;
       p.qty -= t.qty;
     }
     if (Math.abs(p.qty) < 1e-9) book.delete(t.symbol);
     else book.set(t.symbol, p);
   }
-  return { book, realizedPnl };
+  return { book, realizedPnl, sellPnl };
 }
 
 export function valuePortfolio(

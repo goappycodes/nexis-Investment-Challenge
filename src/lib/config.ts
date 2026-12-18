@@ -25,10 +25,12 @@ export type ChallengeConfig = {
   enforceMarketHours: boolean;
   /** Max share of starting capital in a single instrument (0 = no limit). */
   maxPositionPct: number;
+  /** Banner shown to every student. Empty = hidden. */
+  announcement: string;
 };
 
 export const DEFAULT_CONFIG: ChallengeConfig = {
-  name: "1 Crore Investment Challenge",
+  name: "OUTCLASS · ₹1 Crore Challenge",
   startingCash: 1_00_00_000,
   startDate: process.env.CHALLENGE_START_DATE ?? "2026-12-14",
   endDate: process.env.CHALLENGE_END_DATE ?? "2027-04-14",
@@ -40,6 +42,7 @@ export const DEFAULT_CONFIG: ChallengeConfig = {
   slippageBps: 5,
   enforceMarketHours: process.env.ENFORCE_MARKET_HOURS !== "false",
   maxPositionPct: 0,
+  announcement: "Welcome to OUTCLASS: the ₹1 Crore Challenge is live. Build a portfolio you can defend in your viva.",
 };
 
 /**

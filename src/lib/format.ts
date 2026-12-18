@@ -53,6 +53,15 @@ const istFmt = new Intl.DateTimeFormat("en-IN", {
   hour12: true,
 });
 
+/** "just now", "5m ago", "3h ago", "2d ago" */
+export function formatAgo(date: Date | string | number, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - new Date(date).getTime()) / 1000));
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+}
+
 /** 18 Dec 2026, 03:45:10 pm IST */
 export function formatIST(date: Date | string | number) {
   return `${istFmt.format(new Date(date))} IST`;

@@ -1,37 +1,43 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Nav } from "@/components/Nav";
+import { Fraunces, Inter } from "next/font/google";
+import { GlobalProgress } from "@/components/GlobalProgress";
+import { AppProvider } from "@/components/providers/app";
+import { SnackbarProvider } from "@/components/providers/snackbar";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+const fraunces = Fraunces({
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-fraunces",
+  axes: ["opsz", "SOFT"],
 });
 
 export const metadata: Metadata = {
-  title: "1 Crore Investment Challenge",
-  description: "Virtual ₹1 crore portfolios on live Indian market prices: equities, mutual funds, gold, silver and MCX commodities.",
+  title: { default: "OUTCLASS · ₹1 Crore Challenge | NEXIS", template: "%s · OUTCLASS | NEXIS" },
+  description:
+    "NEXIS School of Business OUTCLASS project: build a ₹1 crore virtual portfolio across Indian equities, mutual funds, gold, silver and MCX commodities on live prices.",
+  icons: { icon: "/brand/nexis-icon.png", apple: "/brand/nexis-icon.png" },
+  appleWebApp: { capable: true, title: "OUTCLASS", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#059669",
+  themeColor: "#fbfaf7",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full bg-slate-50 text-slate-900">
-        <Nav />
-        <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:pb-10">{children}</main>
-        <div className="mx-auto max-w-6xl px-4 pb-24 text-center text-xs text-slate-400 sm:pb-8">
-          Demo build · simulated prices are tagged <span className="font-semibold text-amber-600">SIM</span> ·
-          mutual fund NAVs from AMFI via mfapi.in · all times IST
-        </div>
+    <html lang="en-IN" className={`${inter.variable} ${fraunces.variable} h-full`}>
+      <body className="min-h-full">
+        <SnackbarProvider>
+          <AppProvider>
+            <GlobalProgress />
+            {children}
+          </AppProvider>
+        </SnackbarProvider>
       </body>
     </html>
   );

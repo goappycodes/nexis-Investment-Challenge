@@ -1,0 +1,393 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { IconSearch } from "@/components/icons";
+import { useApp } from "@/components/providers/app";
+import { useMe } from "@/components/providers/selectors";
+import { useSnackbar } from "@/components/providers/snackbar";
+import { AnimatedNumber, Button, Card, Delta, MarketPills, Segmented, Skeleton, SourceTag } from "@/components/ui";
+import { formatCompactINR, formatINR, formatQty } from "@/lib/format";
+import { ASSET_CLASS_COLOR, ASSET_CLASS_LABEL, INSTRUMENTS, getInstrument, type AssetClass, type Instrument } from "@/lib/instruments";
+import { statusFor } from "@/lib/market-hours";
+import { checkTrade, tradeCosts, type Side } from "@/lib/portfolio";
+
+type Tab = AssetClass | "ALL" | "HELD";
+
+export default function TradePage() {
+  return (
+    <Suspense fallback={<TradeSkeleton />}>
+      <TradeInner />
+    </Suspense>
+  );
+}
+
+function TradeInner() {
+  const { board, ready } = useApp();
+  const me = useMe();
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>("ALL");
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<string | null>(params.get("symbol"));
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "/" && document.activeElement?.tagName !== "INPUT") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const held = useMemo(() => new Map(me?.positions.map((p) => [p.symbol, p]) ?? []), [me]);
+
+  const list = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return INSTRUMENTS.filter(
+      (i) =>
+        (tab === "ALL" || (tab === "HELD" ? held.has(i.symbol) : i.assetClass === tab)) &&
+        (!term || i.name.toLowerCase().includes(term) || i.symbol.toLowerCase().includes(term)),
+    );
+  }, [tab, q, held]);
+
+  if (!ready || !me) return <TradeSkeleton />;
+  const inst = selected ? getInstrument(selected) ?? null : null;
+
+  return (
+    <>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="kicker text-crimson">Markets</p>
+          <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Trade</h1>
+        </div>
+        <MarketPills markets={board?.markets} />
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+        <Card className="p-0">
+          <div className="sticky top-16 z-10 space-y-3 rounded-t-3xl border-b border-line-soft bg-white/95 p-4 backdrop-blur">
+            <label className="relative block">
+              <IconSearch width={18} height={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                ref={searchRef}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search stocks, funds, gold, crude…"
+                className="field !pl-10"
+              />
+              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line px-1.5 text-[10px] text-muted sm:block">/</kbd>
+            </label>
+            <Segmented<Tab>
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "ALL", label: "All" },
+                { value: "HELD", label: `Holdings · ${held.size}` },
+                ...(["EQUITY", "ETF", "MUTUAL_FUND", "BULLION", "COMMODITY"] as AssetClass[]).map((c) => ({ value: c, label: ASSET_CLASS_LABEL[c] })),
+              ]}
+            />
+          </div>
+          {list.length === 0 ? (
+            <div className="p-10 text-center text-sm text-muted">Nothing matches “{q}”.</div>
+          ) : (
+            <ul className="divide-y divide-line-soft">
+              {list.map((i) => (
+                <InstrumentRow key={i.symbol} inst={i} selected={selected === i.symbol} heldQty={held.get(i.symbol)?.qty} onSelect={() => setSelected(i.symbol)} />
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        {/* Desktop ticket */}
+        <div className="no-scrollbar hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:rounded-3xl">
+          {inst ? (
+            <Ticket key={inst.symbol} inst={inst} onClose={() => setSelected(null)} />
+          ) : (
+            <Card className="text-center">
+              <div className="mx-auto mb-3 grid h-14 w-14 animate-float place-items-center rounded-2xl bg-paper-2 text-2xl">⇅</div>
+              <div className="font-serif text-lg">Pick something to trade</div>
+              <p className="mt-1 text-sm text-muted">
+                Cash available <b className="num text-ink">{formatINR(me.summary.cash, { whole: true })}</b>
+              </p>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile sheet */}
+      <AnimatePresence>
+        {inst ? (
+          <motion.div className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <button aria-label="Close" className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={() => setSelected(null)} />
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 380, damping: 38 }}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              onDragEnd={(_, info) => info.offset.y > 120 && setSelected(null)}
+              className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-white pb-[env(safe-area-inset-bottom)]"
+            >
+              <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-paper-3" />
+              <Ticket key={inst.symbol} inst={inst} onClose={() => setSelected(null)} sheet />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function InstrumentRow({ inst, selected, heldQty, onSelect }: { inst: Instrument; selected: boolean; heldQty?: number; onSelect: () => void }) {
+  const { quotes } = useApp();
+  const q = quotes.get(inst.symbol);
+  return (
+    <li>
+      <button onClick={onSelect} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-paper ${selected ? "bg-paper-2" : ""}`}>
+        <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: ASSET_CLASS_COLOR[inst.assetClass] }} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-medium">{inst.name}</span>
+            {heldQty ? <span className="rounded-md bg-ink px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-white">Held</span> : null}
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-muted">
+            {inst.exchange} · {inst.symbol.replace("MF-", "AMFI ")} <SourceTag source={q?.source} />
+          </div>
+        </div>
+        {q ? (
+          <div className="text-right">
+            <AnimatedNumber value={q.price} format={(n) => formatINR(n)} className="block font-semibold" />
+            <div className="text-xs">
+              <Delta pct={q.changePct} /> <span className="text-muted">/{inst.unit}</span>
+            </div>
+          </div>
+        ) : (
+          <Skeleton className="h-9 w-24" />
+        )}
+      </button>
+    </li>
+  );
+}
+
+function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => void; sheet?: boolean }) {
+  const { quotes, state, trade, busy } = useApp();
+  const me = useMe()!;
+  const snack = useSnackbar();
+  const router = useRouter();
+  const q = quotes.get(inst.symbol);
+  const position = me.positions.find((p) => p.symbol === inst.symbol);
+  const heldQty = position?.qty ?? 0;
+  const [side, setSide] = useState<Side>("BUY");
+  const [qtyText, setQtyText] = useState(String(inst.lotSize));
+  const [review, setReview] = useState(false);
+  const qty = Number(qtyText) || 0;
+  const cfg = state!.config;
+
+  const costs = q ? tradeCosts(cfg, inst, side, q.price, qty) : null;
+  const value = costs ? costs.fillPrice * qty : 0;
+  const total = costs ? (side === "BUY" ? value + costs.fees : value - costs.fees) : 0;
+  const precheck = q ? checkTrade(cfg, me.student, me.txns, { symbol: inst.symbol, side, qty }, q) : null;
+  const status = statusFor(inst.assetClass);
+
+  const roundQty = (raw: number) =>
+    inst.fractional ? Math.floor(raw * 1000) / 1000 : Math.max(0, Math.floor(raw / inst.lotSize) * inst.lotSize);
+  const quickBuy = (amount: number) => q && setQtyText(String(roundQty(amount / (q.price * (1 + cfg.slippageBps / 10_000)))));
+  const step = (dir: 1 | -1) => setQtyText(String(Math.max(0, roundQty(qty + dir * (inst.fractional ? 1 : inst.lotSize)))));
+
+  async function submit() {
+    const r = await trade({ symbol: inst.symbol, side, qty });
+    if (!r.ok) {
+      snack.show({ kind: "error", title: "Order rejected", body: r.error });
+      setReview(false);
+      return;
+    }
+    snack.show({
+      kind: "success",
+      icon: side === "BUY" ? "▲" : "▼",
+      title: `${side === "BUY" ? "Bought" : "Sold"} ${formatQty(qty)} ${inst.unit}${qty === 1 ? "" : "s"} of ${inst.name}`,
+      body: `Filled at ${formatINR(r.txn.price)} · ${formatINR(Math.abs(r.txn.cashFlow), { whole: true })} ${side === "BUY" ? "debited" : "credited"}`,
+      action: { label: "Portfolio", onClick: () => router.push("/") },
+    });
+    setReview(false);
+    onClose();
+  }
+
+  return (
+    <div className={sheet ? "p-5" : ""}>
+      <Card className={sheet ? "border-0 p-0 shadow-none" : ""}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs text-muted">
+              <span className="h-2 w-2 rounded-full" style={{ background: ASSET_CLASS_COLOR[inst.assetClass] }} />
+              {ASSET_CLASS_LABEL[inst.assetClass]} · {inst.exchange}
+            </div>
+            <div className="mt-0.5 truncate font-serif text-xl">{inst.name}</div>
+          </div>
+          <button onClick={onClose} aria-label="Close ticket" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper-2 text-lg text-muted hover:text-ink">
+            ×
+          </button>
+        </div>
+
+        {q ? (
+          <div className="mt-3 flex items-end gap-3">
+            <AnimatedNumber value={q.price} format={(n) => formatINR(n)} className="font-serif text-3xl leading-none" />
+            <span className="pb-0.5 text-sm text-muted">/ {inst.unit}</span>
+            <Delta pct={q.changePct} className="ml-auto pb-0.5 text-sm" />
+          </div>
+        ) : (
+          <Skeleton className="mt-3 h-9 w-40" />
+        )}
+
+        <div className={`mt-3 rounded-xl px-3 py-2 text-xs font-medium ${status.open ? "bg-gain-soft text-gain" : "bg-paper-2 text-muted"}`}>
+          {status.market} · {status.label}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 rounded-2xl bg-paper-2 p-1">
+          {(["BUY", "SELL"] as const).map((s) => (
+            <button
+              key={s}
+              onClick={() => {
+                setSide(s);
+                setReview(false);
+                if (s === "SELL" && heldQty) setQtyText(String(heldQty));
+              }}
+              className={`relative rounded-xl py-2.5 text-sm font-bold transition ${side === s ? "text-white" : "text-muted"}`}
+            >
+              {side === s ? <motion.span layoutId={`side-${sheet ? "s" : "d"}`} className={`absolute inset-0 rounded-xl ${s === "BUY" ? "bg-gain" : "bg-loss"}`} /> : null}
+              <span className="relative">{s === "BUY" ? "Buy" : "Sell"}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4">
+          <div className="mb-1.5 flex justify-between text-sm">
+            <span className="font-medium">Quantity</span>
+            <span className="text-muted">
+              {inst.fractional ? `${inst.unit}s, decimals ok` : inst.lotSize > 1 ? `lots of ${inst.lotSize} ${inst.unit}s` : `${inst.unit}s`}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => step(-1)} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-line text-xl font-medium hover:bg-paper-2" aria-label="Decrease">
+              −
+            </button>
+            <input
+              value={qtyText}
+              onChange={(e) => {
+                setQtyText(e.target.value.replace(/[^\d.]/g, ""));
+                setReview(false);
+              }}
+              inputMode="decimal"
+              aria-label="Quantity"
+              className="field num h-12 text-center text-lg font-semibold"
+            />
+            <button onClick={() => step(1)} className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-line text-xl font-medium hover:bg-paper-2" aria-label="Increase">
+              +
+            </button>
+          </div>
+          <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto">
+            {side === "BUY"
+              ? [
+                  ["₹1L", 1_00_000],
+                  ["₹5L", 5_00_000],
+                  ["₹10L", 10_00_000],
+                  ["₹25L", 25_00_000],
+                  ["Max", me.summary.cash - (cfg.costsEnabled ? cfg.brokerageCap : 0)],
+                ].map(([l, v]) => (
+                  <button key={l} onClick={() => quickBuy(v as number)} className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-2 hover:border-ink/40">
+                    {l}
+                  </button>
+                ))
+              : heldQty
+                ? [
+                    ["25%", 0.25],
+                    ["50%", 0.5],
+                    ["All", 1],
+                  ].map(([l, f]) => (
+                    <button key={l} onClick={() => setQtyText(String(f === 1 ? heldQty : roundQty(heldQty * (f as number))))} className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-2 hover:border-ink/40">
+                      {l}
+                    </button>
+                  ))
+                : <span className="text-xs text-muted">You don’t hold any {inst.symbol} yet.</span>}
+          </div>
+        </div>
+
+        <dl className="mt-4 space-y-2 rounded-2xl bg-paper p-3.5 text-sm">
+          <Row k="Est. fill price" v={costs ? formatINR(costs.fillPrice) : "–"} />
+          <Row k="Order value" v={formatINR(value)} />
+          <Row k={inst.assetClass === "MUTUAL_FUND" ? "Charges (direct plan)" : "Brokerage"} v={formatINR(costs?.fees ?? 0)} />
+          <div className="border-t border-line-soft pt-2">
+            <Row k={side === "BUY" ? "Total debit" : "Net credit"} v={<b className="text-base">{formatINR(total)}</b>} />
+          </div>
+          <Row k="Cash after" v={formatCompactINR(me.summary.cash + (side === "BUY" ? -total : total))} muted />
+          <Row k="You hold" v={`${formatQty(heldQty)} ${inst.unit}s`} muted />
+        </dl>
+
+        {precheck && !precheck.ok && qty > 0 ? <p className="mt-3 rounded-xl bg-loss-soft px-3 py-2 text-sm text-loss">{precheck.error}</p> : null}
+
+        <AnimatePresence mode="wait" initial={false}>
+          {!review ? (
+            <motion.div key="a" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <Button
+                variant={side === "BUY" ? "gain" : "loss"}
+                size="lg"
+                className="mt-4 w-full"
+                disabled={!precheck?.ok || qty <= 0}
+                onClick={() => setReview(true)}
+              >
+                Review {side === "BUY" ? "buy" : "sell"}
+              </Button>
+            </motion.div>
+          ) : (
+            <motion.div key="b" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 grid grid-cols-[auto_1fr] gap-2">
+              <Button variant="outline" size="lg" onClick={() => setReview(false)}>
+                Back
+              </Button>
+              <Button variant={side === "BUY" ? "gain" : "loss"} size="lg" disabled={busy > 0} onClick={submit}>
+                {busy > 0 ? "Placing…" : `Confirm · ${formatCompactINR(total)}`}
+              </Button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <p className="mt-3 text-[11px] leading-relaxed text-muted">
+          {inst.assetClass === "MUTUAL_FUND"
+            ? "Direct plan: fills at the latest published NAV with no brokerage."
+            : `Fills at a fresh live price${cfg.costsEnabled ? ` ± ${cfg.slippageBps} bps slippage, brokerage ${cfg.brokerageBps} bps (max ₹${cfg.brokerageCap})` : ""}.`}
+          {!cfg.allowShort ? " No short selling." : ""} +15 XP per trade (5 a day).
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+function Row({ k, v, muted }: { k: string; v: React.ReactNode; muted?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-3 ${muted ? "text-xs text-muted" : ""}`}>
+      <dt className={muted ? "" : "text-muted"}>{k}</dt>
+      <dd className="num">{v}</dd>
+    </div>
+  );
+}
+
+function TradeSkeleton() {
+  return (
+    <div>
+      <Skeleton className="mb-5 h-12 w-48" />
+      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-2">
+          <Skeleton className="h-28 rounded-3xl" />
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="hidden h-96 rounded-3xl lg:block" />
+      </div>
+    </div>
+  );
+}

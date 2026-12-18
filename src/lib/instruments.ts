@@ -8,12 +8,13 @@ export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
   ETF: "ETFs & index",
 };
 
+/** Validated categorical slots 1-5 (CVD-safe in this fixed order; always shown with labels). */
 export const ASSET_CLASS_COLOR: Record<AssetClass, string> = {
-  EQUITY: "#2563eb",
-  MUTUAL_FUND: "#7c3aed",
-  BULLION: "#d97706",
-  COMMODITY: "#0f766e",
-  ETF: "#db2777",
+  EQUITY: "#257de0",
+  MUTUAL_FUND: "#f47230",
+  ETF: "#00b894",
+  BULLION: "#f2a600",
+  COMMODITY: "#ee7fac",
 };
 
 export type Instrument = {
