@@ -47,3 +47,4 @@ supabase.txt
 
 .vercel
 .env*
+!.env.example
