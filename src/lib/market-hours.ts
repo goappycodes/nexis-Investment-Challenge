@@ -1,5 +1,5 @@
 import { MCX_HOLIDAYS, NSE_HOLIDAYS } from "./config";
-import type { AssetClass } from "./instruments";
+import type { Instrument } from "./instruments";
 
 type ISTParts = { date: string; weekday: number; minutes: number };
 
@@ -37,7 +37,7 @@ function usDstActive(now: Date) {
 }
 
 export type MarketStatus = {
-  market: "NSE" | "MCX" | "AMFI";
+  market: "NSE" | "BSE" | "NSE · BSE" | "MCX" | "AMFI";
   open: boolean;
   label: string;
 };
@@ -46,13 +46,14 @@ const NSE_OPEN = 9 * 60 + 15;
 const NSE_CLOSE = 15 * 60 + 30;
 const MCX_OPEN = 9 * 60;
 
-export function nseStatus(now = new Date()): MarketStatus {
+/** NSE and BSE share equity trading hours and the holiday list. */
+export function nseStatus(now = new Date(), market: "NSE" | "BSE" | "NSE · BSE" = "NSE"): MarketStatus {
   const p = istParts(now);
   const weekend = p.weekday === 0 || p.weekday === 6;
   const holiday = NSE_HOLIDAYS.includes(p.date);
   const open = !weekend && !holiday && p.minutes >= NSE_OPEN && p.minutes < NSE_CLOSE;
   return {
-    market: "NSE",
+    market,
     open,
     label: open ? "Open · closes 3:30 pm" : holiday ? "Closed · holiday" : "Closed · opens 9:15 am",
   };
@@ -78,11 +79,11 @@ export function amfiStatus(): MarketStatus {
   return { market: "AMFI", open: true, label: "Orders fill at latest NAV" };
 }
 
-export function statusFor(assetClass: AssetClass, now = new Date()): MarketStatus {
-  switch (assetClass) {
+export function statusFor(inst: Pick<Instrument, "assetClass" | "exchange">, now = new Date()): MarketStatus {
+  switch (inst.assetClass) {
     case "EQUITY":
     case "ETF":
-      return nseStatus(now);
+      return nseStatus(now, inst.exchange === "BSE" ? "BSE" : "NSE");
     case "BULLION":
     case "COMMODITY":
       return mcxStatus(now);

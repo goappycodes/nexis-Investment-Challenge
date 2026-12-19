@@ -621,7 +621,7 @@ function Settings({ config }: { config: ChallengeConfig }) {
           </div>
           <div className="mt-3 divide-y divide-white/6">
             <Toggle label="Freeze all trading" hint="Stops every order immediately" checked={c.tradingFrozen} onChange={(v) => set("tradingFrozen", v)} danger />
-            <Toggle label="Enforce market hours" hint="NSE 9:15–3:30 · MCX 9:00–11:30/11:55 pm" checked={c.enforceMarketHours} onChange={(v) => set("enforceMarketHours", v)} />
+            <Toggle label="Enforce market hours" hint="NSE/BSE 9:15–3:30 · MCX 9:00–11:30/11:55 pm" checked={c.enforceMarketHours} onChange={(v) => set("enforceMarketHours", v)} />
             <Toggle label="Allow short selling" hint="Off: students can only sell what they hold" checked={c.allowShort} onChange={(v) => set("allowShort", v)} />
           </div>
         </Panel>

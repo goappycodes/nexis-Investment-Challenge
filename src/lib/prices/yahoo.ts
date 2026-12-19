@@ -5,6 +5,7 @@ import { makeQuote, type PriceProvider, type Quote } from "./types";
  * Free live prices from Yahoo Finance's public chart API (no key).
  *
  * - NSE equities and ETFs: quoted directly in INR (SYMBOL.NS).
+ * - BSE equities: quoted directly in INR (SYMBOL.BO).
  * - Gold, silver, crude, natural gas, copper, aluminium: the global benchmark
  *   future (COMEX / NYMEX, in USD) converted at the live USD/INR rate into
  *   MCX units. Bullion adds India's import duty (BULLION_IMPORT_DUTY, default
@@ -43,6 +44,7 @@ const BENCHMARKS: Record<string, Benchmark> = {
 
 function yahooSymbol(inst: Instrument) {
   if (inst.exchange === "NSE") return `${inst.symbol}.NS`;
+  if (inst.exchange === "BSE") return `${inst.symbol}.BO`;
   return BENCHMARKS[inst.symbol]?.yahoo ?? null;
 }
 
@@ -112,8 +114,8 @@ export function makeYahooProvider(universe: Instrument[]): PriceProvider {
         const raw = sym && data.get(sym);
         if (!raw) continue;
         const asOf = new Date(raw.at).toISOString();
-        if (inst.exchange === "NSE") {
-          quotes.push(makeQuote(inst.symbol, raw.price, raw.prev, asOf, "NSE · Yahoo"));
+        if (inst.exchange === "NSE" || inst.exchange === "BSE") {
+          quotes.push(makeQuote(inst.symbol, raw.price, raw.prev, asOf, `${inst.exchange} · Yahoo`));
           continue;
         }
         const b = BENCHMARKS[inst.symbol];

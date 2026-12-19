@@ -4,7 +4,7 @@ A NEXIS Semester 4 OUTCLASS project. Every student starts with **₹1,00,00,000*
 
 Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · motion · deployed on Vercel.
 
-> **Prices:** mutual fund NAVs are real (AMFI via mfapi.in). Equities, ETFs, bullion and commodities use a **simulated** feed (tagged `SIM`) until a licensed data source is chosen. See [docs/RESEARCH.md](docs/RESEARCH.md).
+> **Prices:** live from free sources (see [Prices](#prices)); only zinc is simulated. A licensed feed can replace them later: see [docs/RESEARCH.md](docs/RESEARCH.md).
 >
 > **Storage:** Supabase (shared Postgres) when `NEXT_PUBLIC_BACKEND=supabase`; otherwise local mode in the browser. In Supabase mode every action runs on the server against the same game engine, each browser keeps an offline copy, and a full backup is stored in the database before any reset, removal, restore or settings change. See [docs/SUPABASE.md](docs/SUPABASE.md).
 
@@ -15,6 +15,7 @@ All free, no API keys. Each quote shows its source in the app (**Live**, **NAV**
 | Asset class | Source |
 |---|---|
 | NSE equities and ETFs | Yahoo Finance (`SYMBOL.NS`), may be delayed up to 15 min |
+| BSE equities | Yahoo Finance (`SYMBOL.BO`), may be delayed up to 15 min |
 | Mutual funds | AMFI daily NAV via mfapi.in |
 | Gold, silver | COMEX futures × live USD/INR, per gram / kg, plus 6% import duty |
 | Crude, natural gas | NYMEX futures × USD/INR, per barrel / mmBtu |
@@ -36,7 +37,7 @@ Faculty sessions are an HMAC-signed, httpOnly cookie checked by `src/proxy.ts`; 
 
 **Students**
 - Home: live portfolio value, overall and 24h return, value chart vs the ₹1 Cr line, rank, league, level and streak, daily quests, allocation, holdings with live price flashes.
-- Trade: search and filter 26 instruments, order ticket (bottom sheet on mobile) with quick-amount chips, estimated fill, brokerage and slippage, review → confirm, fresh-quote execution. Enforces cash, no shorting, lots, fractional rules, NSE/MCX hours (IST), challenge dates and faculty freeze.
+- Trade: search and filter 36 instruments, order ticket (bottom sheet on mobile) with quick-amount chips, estimated fill, brokerage and slippage, review → confirm, fresh-quote execution. Enforces cash, no shorting, lots, fractional rules, NSE/BSE/MCX hours (IST), challenge dates and faculty freeze.
 - Ranks: podium, sort by value / % return / last 24h / XP, rank-move arrows, leagues, live trading-floor feed.
 - Rewards: 10 levels, 17 badges (bronze/silver/gold), 3 daily quests, streak calendar, XP log.
 - History: holdings, filterable trades, own CSV export.

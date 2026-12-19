@@ -46,7 +46,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "crorepati-plus", name: "Crorepati Plus", description: "Reach +10% overall return.", icon: "👑", xp: 300, tier: "gold", check: (c) => c.summary.pctReturn >= 10 },
   { id: "fully-invested", name: "Fully Invested", description: "Put at least 90% of your money to work.", icon: "🎯", xp: 60, tier: "bronze", check: (c) => c.summary.totalValue > 0 && c.summary.cash / c.summary.totalValue <= 0.1 },
   { id: "night-owl", name: "Night Owl", description: "Trade on MCX after 9 pm IST.", icon: "🦉", xp: 50, tier: "bronze", check: (c) => tradeAtIST(c, (m, ex) => ex === "MCX" && m >= 21 * 60) },
-  { id: "opening-act", name: "Opening Act", description: "Trade on NSE within 15 minutes of the open.", icon: "🌅", xp: 50, tier: "bronze", check: (c) => tradeAtIST(c, (m, ex) => ex === "NSE" && m >= 555 && m < 570) },
+  { id: "opening-act", name: "Opening Act", description: "Trade on NSE or BSE within 15 minutes of the open.", icon: "🌅", xp: 50, tier: "bronze", check: (c) => tradeAtIST(c, (m, ex) => (ex === "NSE" || ex === "BSE") && m >= 555 && m < 570) },
   { id: "on-a-roll", name: "On a Roll", description: "Check in 3 days in a row.", icon: "🔥", xp: 60, tier: "bronze", check: (c) => c.streak >= 3 },
   { id: "week-warrior", name: "Week Warrior", description: "Check in 7 days in a row.", icon: "🗓️", xp: 150, tier: "silver", check: (c) => c.streak >= 7 },
   { id: "podium", name: "Podium Finish", description: "Break into the top 3 of the leaderboard.", icon: "🏆", xp: 200, tier: "gold", check: (c) => c.total >= 3 && c.rank <= 3 },

@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   return Response.json(
     {
       asOf: new Date().toISOString(),
-      markets: [nseStatus(), mcxStatus(), amfiStatus()],
+      markets: [nseStatus(undefined, "NSE · BSE"), mcxStatus(), amfiStatus()],
       quotes: list.map((i) => quotes.get(i.symbol)).filter(Boolean),
     },
     { headers: { "cache-control": "no-store" } },

@@ -21,7 +21,7 @@ export type Instrument = {
   symbol: string;
   name: string;
   assetClass: AssetClass;
-  exchange: "NSE" | "MCX" | "AMFI";
+  exchange: "NSE" | "BSE" | "MCX" | "AMFI";
   /** Price unit shown next to the price. */
   unit: string;
   /** Orders must be a multiple of this. */
@@ -35,8 +35,8 @@ export type Instrument = {
 };
 
 /**
- * Starter universe. Extend from NSE's equity list / AMFI's scheme master once
- * a real data provider is connected. Mutual fund scheme codes are real AMFI codes.
+ * Starter universe. Extend from the NSE / BSE equity lists and AMFI's scheme
+ * master as needed. Mutual fund scheme codes are real AMFI codes.
  */
 export const INSTRUMENTS: Instrument[] = [
   // NSE equities
@@ -50,6 +50,18 @@ export const INSTRUMENTS: Instrument[] = [
   { symbol: "ITC", name: "ITC", assetClass: "EQUITY", exchange: "NSE", unit: "share", lotSize: 1, fractional: false, mockBase: 415 },
   { symbol: "LT", name: "Larsen & Toubro", assetClass: "EQUITY", exchange: "NSE", unit: "share", lotSize: 1, fractional: false, mockBase: 3950 },
   { symbol: "MARUTI", name: "Maruti Suzuki", assetClass: "EQUITY", exchange: "NSE", unit: "share", lotSize: 1, fractional: false, mockBase: 15800 },
+
+  // BSE equities (Sensex constituents, priced from BSE)
+  { symbol: "HINDUNILVR", name: "Hindustan Unilever", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 2180 },
+  { symbol: "KOTAKBANK", name: "Kotak Mahindra Bank", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 520 },
+  { symbol: "BAJFINANCE", name: "Bajaj Finance", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 1090 },
+  { symbol: "ASIANPAINT", name: "Asian Paints", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 2540 },
+  { symbol: "TITAN", name: "Titan Company", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 4660 },
+  { symbol: "SUNPHARMA", name: "Sun Pharmaceutical", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 2170 },
+  { symbol: "HCLTECH", name: "HCL Technologies", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 1450 },
+  { symbol: "NTPC", name: "NTPC", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 320 },
+  { symbol: "ULTRACEMCO", name: "UltraTech Cement", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 12100 },
+  { symbol: "TATASTEEL", name: "Tata Steel", assetClass: "EQUITY", exchange: "BSE", unit: "share", lotSize: 1, fractional: false, mockBase: 163 },
 
   // ETFs / index
   { symbol: "NIFTYBEES", name: "Nippon India ETF Nifty 50 BeES", assetClass: "ETF", exchange: "NSE", unit: "unit", lotSize: 1, fractional: false, mockBase: 290 },

@@ -48,7 +48,8 @@ export const DEFAULT_CONFIG: ChallengeConfig = {
 /**
  * Exchange holidays (IST dates). NSE had not published the official 2027
  * circular at the time of writing: replace these with the dates from the NSE
- * and MCX holiday circulars before the challenge starts.
+ * and MCX holiday circulars before the challenge starts. BSE follows the same
+ * equity holiday list as NSE.
  */
 export const NSE_HOLIDAYS: string[] = ["2026-12-25", "2027-01-26"];
 export const MCX_HOLIDAYS: string[] = ["2026-12-25", "2027-01-26"];

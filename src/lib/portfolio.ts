@@ -194,7 +194,7 @@ export function checkTrade(
   if (today > config.endDate) return { ok: false, error: "The challenge has ended. Portfolios are final." };
 
   if (config.enforceMarketHours) {
-    const status = statusFor(inst.assetClass, now);
+    const status = statusFor(inst, now);
     if (!status.open) return { ok: false, error: `${status.market} is closed (${status.label}).` };
   }
 

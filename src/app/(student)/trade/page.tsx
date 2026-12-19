@@ -194,7 +194,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
   const value = costs ? costs.fillPrice * qty : 0;
   const total = costs ? (side === "BUY" ? value + costs.fees : value - costs.fees) : 0;
   const precheck = q ? checkTrade(cfg, me.student, me.txns, { symbol: inst.symbol, side, qty }, q) : null;
-  const status = statusFor(inst.assetClass);
+  const status = statusFor(inst);
 
   const roundQty = (raw: number) =>
     inst.fractional ? Math.floor(raw * 1000) / 1000 : Math.max(0, Math.floor(raw / inst.lotSize) * inst.lotSize);
