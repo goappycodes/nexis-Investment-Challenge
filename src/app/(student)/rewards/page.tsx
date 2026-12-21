@@ -10,6 +10,8 @@ import { formatAgo, formatIST } from "@/lib/format";
 import { ACHIEVEMENTS } from "@/lib/game/achievements";
 import { LEVEL_TITLES, xpForLevel } from "@/lib/game/levels";
 import { todayIST } from "@/lib/game/quests";
+import { RULES } from "@/lib/learn";
+import { deployCapActive, deployCapEnds } from "@/lib/locks";
 
 const TIER: Record<string, string> = {
   bronze: "from-orange-200 via-amber-100 to-orange-300",
@@ -161,6 +163,49 @@ export default function RewardsPage() {
           )}
         </Card>
       </div>
+
+      <Card>
+        <SectionTitle kicker="Learn" title="The 12 rules" />
+        <ol className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          {RULES.map((r) => (
+            <li key={r.n} className="flex gap-3">
+              <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-paper-2 text-xs font-bold text-ink">{r.n}</span>
+              <p className="text-sm leading-relaxed">
+                <b className="font-semibold">{r.title}</b>
+                {r.body ? <span className="text-muted"> {r.body}</span> : null}
+              </p>
+            </li>
+          ))}
+        </ol>
+        {state.config.locksEnabled ? <Limits config={state.config} /> : null}
+      </Card>
+    </div>
+  );
+}
+
+/** The portfolio locks, in plain words. */
+function Limits({ config }: { config: NonNullable<ReturnType<typeof useApp>["state"]>["config"] }) {
+  const items = [
+    config.maxInstrumentPct > 0 && `Any one holding: up to ${config.maxInstrumentPct}% of your portfolio`,
+    config.maxEquityPct > 0 && `Equities (stocks, equity ETFs and equity funds): up to ${config.maxEquityPct}%`,
+    config.maxCommodityPct > 0 && `Crude, natural gas and base metals: up to ${config.maxCommodityPct}% combined`,
+    config.maxPreciousPct > 0 && `Gold and silver: up to ${config.maxPreciousPct}% combined`,
+    deployCapActive(config) &&
+      `Until ${new Date(`${deployCapEnds(config)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}: invest at most ${config.deployCapPct}% of your starting ₹1 crore`,
+  ].filter(Boolean) as string[];
+  if (!items.length) return null;
+  return (
+    <div className="mt-6 rounded-2xl bg-paper p-4">
+      <div className="text-sm font-semibold">Your portfolio limits</div>
+      <p className="mt-0.5 text-xs text-muted">New buys that would break one of these are blocked. Selling is always allowed.</p>
+      <ul className="mt-2.5 space-y-1 text-sm">
+        {items.map((t) => (
+          <li key={t} className="flex gap-2">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-crimson" />
+            {t}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

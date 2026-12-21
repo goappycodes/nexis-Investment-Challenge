@@ -230,7 +230,7 @@ export function placeTrade(
   if (!student) return { ok: false, error: "Student not found." };
   const txns = studentTxns(state, id);
   const quote = quotes.get(req.symbol);
-  const check = checkTrade(state.config, student, txns, req, quote, now);
+  const check = checkTrade(state.config, student, txns, req, quotes, now);
   if (!check.ok) return check;
 
   const draft = clone(state);
@@ -319,7 +319,13 @@ const EDITABLE: (keyof ChallengeConfig)[] = [
   "brokerageCap",
   "slippageBps",
   "enforceMarketHours",
-  "maxPositionPct",
+  "locksEnabled",
+  "maxInstrumentPct",
+  "maxEquityPct",
+  "maxCommodityPct",
+  "maxPreciousPct",
+  "deployCapPct",
+  "deployCapUntil",
   "announcement",
 ];
 

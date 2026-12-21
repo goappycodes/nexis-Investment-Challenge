@@ -23,8 +23,26 @@ export type ChallengeConfig = {
   slippageBps: number;
   /** Enforce exchange trading hours (NSE / MCX). Mutual funds are exempt. */
   enforceMarketHours: boolean;
-  /** Max share of starting capital in a single instrument (0 = no limit). */
-  maxPositionPct: number;
+  /** @deprecated Replaced by the portfolio locks below; kept so old saved settings still load. */
+  maxPositionPct?: number;
+  /**
+   * Portfolio locks (src/lib/locks.ts): hard limits on new buys, as % of
+   * live portfolio value after the trade. 0 turns one lock off. Sells are
+   * never blocked and nothing is force-sold.
+   */
+  locksEnabled: boolean;
+  /** Any single instrument (stock, ETF, fund, commodity). */
+  maxInstrumentPct: number;
+  /** Stocks + equity ETFs + equity mutual funds. */
+  maxEquityPct: number;
+  /** MCX energy and base metals combined. */
+  maxCommodityPct: number;
+  /** Gold and silver (incl. Gold BeES) combined. */
+  maxPreciousPct: number;
+  /** Early-challenge cap on capital deployed (cost basis), % of starting capital. */
+  deployCapPct: number;
+  /** ISO date (IST) the deployment cap ends. Empty = one month after the start date. */
+  deployCapUntil: string;
   /** Banner shown to every student. Empty = hidden. */
   announcement: string;
 };
@@ -41,7 +59,13 @@ export const DEFAULT_CONFIG: ChallengeConfig = {
   brokerageCap: 20,
   slippageBps: 5,
   enforceMarketHours: process.env.ENFORCE_MARKET_HOURS !== "false",
-  maxPositionPct: 0,
+  locksEnabled: true,
+  maxInstrumentPct: 15,
+  maxEquityPct: 50,
+  maxCommodityPct: 20,
+  maxPreciousPct: 25,
+  deployCapPct: 75,
+  deployCapUntil: "",
   announcement: "Welcome to OUTCLASS: the ₹1 Crore Challenge is live. Build a portfolio you can defend in your viva.",
 };
 

@@ -17,6 +17,7 @@ import type { ChallengeConfig } from "@/lib/config";
 import { formatAgo, formatCompactINR, formatINR, formatIST, formatPct, formatQty } from "@/lib/format";
 import { todayIST } from "@/lib/game/quests";
 import { getInstrument } from "@/lib/instruments";
+import { deployCapEnds } from "@/lib/locks";
 
 type Tab = "overview" | "students" | "settings" | "data";
 
@@ -642,10 +643,45 @@ function Settings({ config }: { config: ChallengeConfig }) {
               </label>
             ))}
           </div>
-          <label className="mt-3 block">
-            <span className="mb-1.5 block text-xs text-white/55">Max % of capital in one instrument (0 = no limit)</span>
-            <input type="number" min={0} max={100} value={c.maxPositionPct} onChange={(e) => set("maxPositionPct", Number(e.target.value))} className="field-dark num" />
-          </label>
+        </Panel>
+        <Panel className="lg:col-span-2">
+          <PanelTitle kicker="Guardrails" title="Portfolio locks" />
+          <Toggle
+            label="Enforce portfolio locks"
+            hint="Blocks new buys that break a limit. Selling is never blocked; nothing is force-sold."
+            checked={c.locksEnabled}
+            onChange={(v) => set("locksEnabled", v)}
+          />
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {(
+              [
+                ["maxInstrumentPct", "One instrument, max %"],
+                ["maxEquityPct", "Equities, max %"],
+                ["maxCommodityPct", "Commodities, max %"],
+                ["maxPreciousPct", "Gold & silver, max %"],
+                ["deployCapPct", "Month-1 deployed, max %"],
+              ] as const
+            ).map(([k, l]) => (
+              <label key={k} className="block">
+                <span className="mb-1.5 block text-xs text-white/55">{l}</span>
+                <input type="number" min={0} max={100} value={c[k]} disabled={!c.locksEnabled} onChange={(e) => set(k, Number(e.target.value))} className="field-dark num disabled:opacity-40" />
+              </label>
+            ))}
+            <label className="block">
+              <span className="mb-1.5 block text-xs text-white/55">Month-1 cap ends</span>
+              <input
+                type="date"
+                value={deployCapEnds(c)}
+                disabled={!c.locksEnabled}
+                onChange={(e) => set("deployCapUntil", e.target.value)}
+                className="field-dark [color-scheme:dark] disabled:opacity-40"
+              />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-white/45">
+            % of live portfolio value after the trade; the month-1 cap is on cost deployed, as % of starting capital. 0 turns a lock off. Equities include equity ETFs and
+            equity mutual funds; Gold BeES counts as gold.
+          </p>
         </Panel>
         <Panel className="lg:col-span-2">
           <PanelTitle kicker="Students see this" title="Announcement banner" />

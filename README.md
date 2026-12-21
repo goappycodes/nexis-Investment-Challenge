@@ -37,6 +37,8 @@ Faculty sessions are an HMAC-signed, httpOnly cookie checked by `src/proxy.ts`; 
 
 **Students**
 - Home: live portfolio value, overall and 24h return, value chart vs the ₹1 Cr line, rank, league, level and streak, daily quests, allocation, holdings with live price flashes.
+- Portfolio locks on every buy (`src/lib/locks.ts`, faculty-editable): one instrument ≤ 15% of portfolio value, equities (stocks + equity ETFs + equity funds) ≤ 50%, crude/gas/base metals ≤ 20%, gold and silver (incl. Gold BeES) ≤ 25%, and in the first month at most 75% of starting capital deployed (cost basis). Sells are never blocked, nothing is force-sold, holdings already over a cap are kept; Max fills only up to the tightest limit. Soft warnings at 10% in one holding, under 5 holdings or one asset class, and after 5 trades a day.
+- Learning text: the 12 student rules (Rewards tab, rule of the day on the order ticket, and inside every lock message), a daily investing quote, and a caveat strip on the Trade screen (`src/lib/learn.ts`).
 - Trade: every share listed on NSE and BSE (about 7,300, searchable by name or ticker; a featured board of 36 instruments before you search), order ticket (bottom sheet on mobile) with quick-amount chips, estimated fill, brokerage and slippage, review → confirm, fresh-quote execution. Enforces cash, no shorting, lots, fractional rules, NSE/BSE/MCX hours (IST), challenge dates and faculty freeze.
 - Ranks: podium, sort by value / % return / last 24h / XP, rank-move arrows, leagues, live trading-floor feed.
 - Rewards: 10 levels, 17 badges (bronze/silver/gold), 3 daily quests, streak calendar, XP log.

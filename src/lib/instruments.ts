@@ -26,6 +26,8 @@ export type Instrument = {
   exchange: "NSE" | "BSE" | "MCX" | "AMFI";
   /** Exchange ticker shown to students, when it differs from the internal key (e.g. BSE:ABB -> ABB). */
   ticker?: string;
+  /** Lock bucket when it isn't implied by the asset class (Gold BeES counts as precious metal). */
+  bucket?: "PRECIOUS";
   /** Price unit shown next to the price. */
   unit: string;
   /** Orders must be a multiple of this. */
@@ -71,7 +73,7 @@ export const FEATURED: Instrument[] = [
   // ETFs / index
   { symbol: "NIFTYBEES", name: "Nippon India ETF Nifty 50 BeES", assetClass: "ETF", exchange: "NSE", unit: "unit", lotSize: 1, fractional: false, mockBase: 290 },
   { symbol: "BANKBEES", name: "Nippon India ETF Nifty Bank BeES", assetClass: "ETF", exchange: "NSE", unit: "unit", lotSize: 1, fractional: false, mockBase: 600 },
-  { symbol: "GOLDBEES", name: "Nippon India ETF Gold BeES", assetClass: "ETF", exchange: "NSE", unit: "unit", lotSize: 1, fractional: false, mockBase: 105 },
+  { symbol: "GOLDBEES", name: "Nippon India ETF Gold BeES", assetClass: "ETF", bucket: "PRECIOUS", exchange: "NSE", unit: "unit", lotSize: 1, fractional: false, mockBase: 105 },
 
   // Mutual funds (real AMFI scheme codes, direct-growth plans)
   { symbol: "MF-122639", name: "Parag Parikh Flexi Cap Fund", assetClass: "MUTUAL_FUND", exchange: "AMFI", unit: "unit", lotSize: 1, fractional: true, amfiCode: "122639", mockBase: 90 },

@@ -1,5 +1,6 @@
 import type { ChallengeConfig } from "./config";
 import { ASSET_CLASS_LABEL, getInstrument, tickerOf, type AssetClass, type Instrument } from "./instruments";
+import { brokenLock, buyLimits, exposure, lockError, type LockId } from "./locks";
 import { istParts, statusFor } from "./market-hours";
 import { round2, type Quote } from "./prices/types";
 
@@ -154,7 +155,12 @@ export type TradeRequest = { symbol: string; side: Side; qty: number };
 
 export type TradeCheck =
   | { ok: true; fillPrice: number; fees: number; cashFlow: number; inst: Instrument }
-  | { ok: false; error: string };
+  | { ok: false; error: string; lock?: LockId };
+
+/** Live exposure of one student's portfolio, for the locks and warnings. */
+export function exposureOf(student: Pick<Student, "cash">, txns: Transaction[], quotes: Map<string, Quote>) {
+  return exposure(student.cash, buildPositions(txns).book, (s) => quotes.get(s)?.price, getInstrument);
+}
 
 /**
  * Fill price and brokerage. Direct mutual fund plans fill exactly at NAV with
@@ -181,9 +187,10 @@ export function checkTrade(
   student: Student,
   txns: Transaction[],
   req: TradeRequest,
-  quote: Quote | undefined,
+  quotes: Map<string, Quote>,
   now = new Date(),
 ): TradeCheck {
+  const quote = quotes.get(req.symbol);
   const inst = getInstrument(req.symbol);
   if (!inst) return { ok: false, error: "Unknown instrument." };
   if (!quote) return { ok: false, error: "No live price available right now. Try again shortly." };
@@ -211,11 +218,9 @@ export function checkTrade(
 
   if (req.side === "BUY") {
     if (value + fees > student.cash + 1e-6) return { ok: false, error: "Not enough cash for this order." };
-    if (config.maxPositionPct > 0) {
-      const limit = (config.startingCash * config.maxPositionPct) / 100;
-      if ((held + qty) * quote.price > limit)
-        return { ok: false, error: `Position limit is ${config.maxPositionPct}% of starting capital per instrument.` };
-    }
+    // Portfolio locks: new buys only, checked on the post-slippage fill.
+    const broken = brokenLock(buyLimits(config, exposureOf(student, txns, quotes), inst, fees, now), value);
+    if (broken) return { ok: false, error: lockError(broken), lock: broken.id };
     return { ok: true, fillPrice, fees, cashFlow: -(value + fees), inst };
   }
 

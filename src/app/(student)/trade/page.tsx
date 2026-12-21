@@ -21,7 +21,11 @@ import {
   type Instrument,
 } from "@/lib/instruments";
 import { statusFor } from "@/lib/market-hours";
-import { checkTrade, tradeCosts, type Side } from "@/lib/portfolio";
+import { XP } from "@/lib/game/levels";
+import { todayIST } from "@/lib/game/quests";
+import { CAVEATS, quoteOfTheDay, rule, ruleOfTheDay, ruleText } from "@/lib/learn";
+import { brokenLock, buyLimits, buyWarnings, lockHeadroom, type LockId } from "@/lib/locks";
+import { checkTrade, exposureOf, tradeCosts, type Side } from "@/lib/portfolio";
 
 type Tab = AssetClass | "ALL" | "HELD";
 
@@ -85,6 +89,14 @@ function TradeInner() {
         </div>
         <MarketPills markets={board?.markets} />
       </div>
+      <ul aria-label="Before you trade" className="-mt-2 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
+        {CAVEATS.map((c) => (
+          <li key={c} className="flex items-center gap-1.5">
+            <span className="h-1 w-1 rounded-full bg-muted/60" />
+            {c}
+          </li>
+        ))}
+      </ul>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <Card className="p-0">
@@ -141,6 +153,7 @@ function TradeInner() {
               <p className="mt-1 text-sm text-muted">
                 Cash available <b className="num text-ink">{formatINR(me.summary.cash, { whole: true })}</b>
               </p>
+              <QuoteOfTheDay />
             </Card>
           )}
         </div>
@@ -222,12 +235,27 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
   const costs = q ? tradeCosts(cfg, inst, side, q.price, qty) : null;
   const value = costs ? costs.fillPrice * qty : 0;
   const total = costs ? (side === "BUY" ? value + costs.fees : value - costs.fees) : 0;
-  const precheck = q ? checkTrade(cfg, me.student, me.txns, { symbol: inst.symbol, side, qty }, q) : null;
+  const precheck = q ? checkTrade(cfg, me.student, me.txns, { symbol: inst.symbol, side, qty }, quotes) : null;
   const status = statusFor(inst);
+
+  // Portfolio locks and soft warnings (buys only). The same rules run again on the server at Confirm.
+  const ex = useMemo(() => exposureOf(me.student, me.txns, quotes), [me.student, me.txns, quotes]);
+  const chargesBrokerage = cfg.costsEnabled && inst.assetClass !== "MUTUAL_FUND";
+  const worstFees = chargesBrokerage ? cfg.brokerageCap : 0;
+  const room = lockHeadroom(buyLimits(cfg, ex, inst, worstFees));
+  const broken = side === "BUY" && costs && precheck && !precheck.ok && precheck.lock ? brokenLock(buyLimits(cfg, ex, inst, costs.fees), value) : undefined;
+  const todaysTrades = me.txns.filter((t) => todayIST(new Date(t.at)) === todayIST()).length;
+  const warnings =
+    side === "BUY" && costs && qty > 0 && !broken ? buyWarnings(cfg, ex, inst, value, costs.fees, todaysTrades, XP.tradesPerDayWithXp) : [];
+  const daily = ruleOfTheDay(todayIST());
 
   const roundQty = (raw: number) =>
     inst.fractional ? Math.floor(raw * 1000) / 1000 : Math.max(0, Math.floor(raw / inst.lotSize) * inst.lotSize);
-  const quickBuy = (amount: number) => q && setQtyText(String(roundQty(amount / (q.price * (1 + cfg.slippageBps / 10_000)))));
+  const unitFill = q ? tradeCosts(cfg, inst, "BUY", q.price, 1).fillPrice : 0;
+  const quickBuy = (amount: number) => q && setQtyText(String(roundQty(Math.max(0, amount) / unitFill)));
+  // Max fills to the smallest of: cash, and every lock's headroom (single holding, asset class, month-1 cap).
+  const maxBuy = me.summary.cash - worstFees;
+  const maxLimitedBy: LockId | null = room.lock && room.headroom < maxBuy ? room.lock.id : null;
   const step = (dir: 1 | -1) => setQtyText(String(Math.max(0, roundQty(qty + dir * (inst.fractional ? 1 : inst.lotSize)))));
 
   async function submit() {
@@ -328,7 +356,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
                   ["₹5L", 5_00_000],
                   ["₹10L", 10_00_000],
                   ["₹25L", 25_00_000],
-                  ["Max", me.summary.cash - (cfg.costsEnabled ? cfg.brokerageCap : 0)],
+                  ["Max", Math.min(maxBuy, room.headroom)],
                 ].map(([l, v]) => (
                   <button key={l} onClick={() => quickBuy(v as number)} className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-2 hover:border-ink/40">
                     {l}
@@ -357,9 +385,34 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
           </div>
           <Row k="Cash after" v={formatCompactINR(me.summary.cash + (side === "BUY" ? -total : total))} muted />
           <Row k="You hold" v={`${formatQty(heldQty)} ${inst.unit}s`} muted />
+          {side === "BUY" && room.lock ? (
+            <Row k="Room under your limits" v={formatINR(Math.max(0, Math.min(room.headroom, maxBuy)), { whole: true })} muted />
+          ) : null}
         </dl>
+        {side === "BUY" && maxLimitedBy ? (
+          <p className="mt-2 text-[11px] text-muted">Max stops at {LOCK_NAME[maxLimitedBy]}.</p>
+        ) : null}
 
-        {precheck && !precheck.ok && qty > 0 ? <p className="mt-3 rounded-xl bg-loss-soft px-3 py-2 text-sm text-loss">{precheck.error}</p> : null}
+        {broken && qty > 0 ? (
+          <div role="alert" className="mt-3 rounded-xl bg-loss-soft px-3 py-2.5 text-sm text-loss">
+            <div className="font-semibold">Locked: {LOCK_NAME[broken.id]}</div>
+            <p className="mt-0.5">{broken.message}</p>
+            <p className="mt-1.5 text-xs text-loss/80">
+              Rule {broken.rule}: {ruleText(rule(broken.rule))}
+            </p>
+          </div>
+        ) : precheck && !precheck.ok && qty > 0 ? (
+          <p className="mt-3 rounded-xl bg-loss-soft px-3 py-2 text-sm text-loss">{precheck.error}</p>
+        ) : null}
+        {warnings.length ? (
+          <ul className="mt-3 space-y-1.5">
+            {warnings.map((w) => (
+              <li key={w.id} className="rounded-xl bg-[#fff6dc] px-3 py-2 text-xs leading-relaxed text-[#7a5300]">
+                {w.message} <span className="opacity-75">Rule {w.rule}: {rule(w.rule).title}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         <AnimatePresence mode="wait" initial={false}>
           {!review ? (
@@ -379,7 +432,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
               <Button variant="outline" size="lg" onClick={() => setReview(false)}>
                 Back
               </Button>
-              <Button variant={side === "BUY" ? "gain" : "loss"} size="lg" disabled={busy > 0} onClick={submit}>
+              <Button variant={side === "BUY" ? "gain" : "loss"} size="lg" disabled={busy > 0 || !precheck?.ok} onClick={submit}>
                 {busy > 0 ? "Placing…" : `Confirm · ${formatCompactINR(total)}`}
               </Button>
             </motion.div>
@@ -389,10 +442,31 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
           {inst.assetClass === "MUTUAL_FUND"
             ? "Direct plan: fills at the latest published NAV with no brokerage."
             : `Fills at a fresh live price${cfg.costsEnabled ? ` ± ${cfg.slippageBps} bps slippage, brokerage ${cfg.brokerageBps} bps (max ₹${cfg.brokerageCap})` : ""}.`}
-          {!cfg.allowShort ? " No short selling." : ""} +15 XP per trade (5 a day).
+          {!cfg.allowShort ? " No short selling." : ""} +{XP.trade} XP per trade ({XP.tradesPerDayWithXp} a day).
+        </p>
+        <p className="mt-2 border-t border-line-soft pt-2 text-[11px] leading-relaxed text-ink-2">
+          <span className="font-semibold text-crimson">Rule of the day · {daily.n}.</span> {ruleText(daily)}
         </p>
       </Card>
     </div>
+  );
+}
+
+const LOCK_NAME: Record<LockId, string> = {
+  instrument: "the single-holding limit",
+  EQUITY: "the equity limit",
+  COMMODITY: "the commodities limit",
+  PRECIOUS: "the gold and silver limit",
+  deploy: "the month-1 cash reserve",
+};
+
+function QuoteOfTheDay() {
+  const quote = quoteOfTheDay(todayIST());
+  return (
+    <figure className="mx-auto mt-5 max-w-xs border-t border-line-soft pt-4 text-left">
+      <blockquote className="font-serif text-[15px] leading-snug text-ink-2">“{quote.text}”</blockquote>
+      <figcaption className="mt-1.5 text-xs text-muted">— {quote.by}</figcaption>
+    </figure>
   );
 }
 
