@@ -7,7 +7,7 @@ import { applyOp, backupReasonFor, historyScope, type Actor, type Op } from "../
 import { createSeedState, DEMO_PIN } from "../data/seed";
 import type { AppState, GameEvent, StudentRecord, ValuePoint } from "../data/types";
 import type { Transaction } from "../portfolio";
-import { getQuotes } from "../prices";
+import { getQuotes, instrumentsFor } from "../prices";
 
 /**
  * Supabase persistence. The server is the only database client: it loads the
@@ -193,12 +193,20 @@ export type RunResult =
   | { ok: true; rev: number; events: GameEvent[]; txn?: Transaction }
   | { ok: false; error: string; status: number };
 
+/** Prices the op needs: everything anyone holds (for rankings) plus what is being traded. */
+function quotesFor(state: AppState, op: Op) {
+  const symbols = new Set(state.transactions.map((t) => t.symbol));
+  if (op.kind === "trade") symbols.add(op.req.symbol);
+  return getQuotes(instrumentsFor(symbols, 5000));
+}
+
 export async function runOp(op: Op, actor: Actor): Promise<RunResult> {
-  const quotes = await getQuotes();
   const scope = historyScope(op);
   const selfId = actor.role === "student" ? actor.studentId : null;
+  let quotes: Awaited<ReturnType<typeof getQuotes>> | null = null;
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = await load(scope, selfId);
+    quotes ??= await quotesFor(before.state, op);
     const result = applyOp(before.state, op, actor, quotes, new Date());
     if (!result.ok) return { ok: false, error: result.error, status: result.status ?? 400 };
     if (result.state === before.state) return { ok: true, rev: before.state.rev ?? 0, events: [] };

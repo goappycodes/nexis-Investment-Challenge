@@ -9,7 +9,17 @@ import { useMe } from "@/components/providers/selectors";
 import { useSnackbar } from "@/components/providers/snackbar";
 import { AnimatedNumber, Button, Card, Delta, MarketPills, Segmented, Skeleton, SourceTag } from "@/components/ui";
 import { formatCompactINR, formatINR, formatQty } from "@/lib/format";
-import { ASSET_CLASS_COLOR, ASSET_CLASS_LABEL, INSTRUMENTS, getInstrument, type AssetClass, type Instrument } from "@/lib/instruments";
+import {
+  ASSET_CLASS_COLOR,
+  ASSET_CLASS_LABEL,
+  FEATURED,
+  LISTED_COUNT,
+  getInstrument,
+  searchInstruments,
+  tickerOf,
+  type AssetClass,
+  type Instrument,
+} from "@/lib/instruments";
 import { statusFor } from "@/lib/market-hours";
 import { checkTrade, tradeCosts, type Side } from "@/lib/portfolio";
 
@@ -24,7 +34,7 @@ export default function TradePage() {
 }
 
 function TradeInner() {
-  const { board, ready } = useApp();
+  const { board, ready, watch } = useApp();
   const me = useMe();
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>("ALL");
@@ -46,14 +56,22 @@ function TradeInner() {
 
   const held = useMemo(() => new Map(me?.positions.map((p) => [p.symbol, p]) ?? []), [me]);
 
+  const term = q.trim();
   const list = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return INSTRUMENTS.filter(
-      (i) =>
-        (tab === "ALL" || (tab === "HELD" ? held.has(i.symbol) : i.assetClass === tab)) &&
-        (!term || i.name.toLowerCase().includes(term) || i.symbol.toLowerCase().includes(term)),
-    );
-  }, [tab, q, held]);
+    const inTab = (i: Instrument) => tab === "ALL" || (tab === "HELD" ? held.has(i.symbol) : i.assetClass === tab);
+    // Searching covers every listed share; otherwise show the featured board (and holdings).
+    if (term) return searchInstruments(term, inTab);
+    if (tab === "HELD") return [...held.keys()].map((s) => getInstrument(s)).filter((i): i is Instrument => !!i);
+    return FEATURED.filter(inTab);
+  }, [tab, term, held]);
+
+  // Keep live prices for what's on screen (search results reach well beyond the featured board).
+  useEffect(() => {
+    watch([...list.slice(0, 40).map((i) => i.symbol), ...(selected ? [selected] : [])]);
+  }, [list, selected, watch]);
+  useEffect(() => () => watch([]), [watch]);
+
+  const searchHint = (tab === "ALL" || tab === "EQUITY") && !term;
 
   if (!ready || !me) return <TradeSkeleton />;
   const inst = selected ? getInstrument(selected) ?? null : null;
@@ -77,7 +95,7 @@ function TradeInner() {
                 ref={searchRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search stocks, funds, gold, crude…"
+                placeholder={`Search ${(LISTED_COUNT.NSE + LISTED_COUNT.BSE).toLocaleString("en-IN")} NSE & BSE shares, funds, gold…`}
                 className="field !pl-10"
               />
               <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line px-1.5 text-[10px] text-muted sm:block">/</kbd>
@@ -92,8 +110,17 @@ function TradeInner() {
               ]}
             />
           </div>
+          {searchHint ? (
+            <p className="border-b border-line-soft bg-paper px-4 py-2.5 text-xs text-muted">
+              Featured picks below. Search by name or ticker to trade any of the{" "}
+              <b className="text-ink-2">{LISTED_COUNT.NSE.toLocaleString("en-IN")} NSE</b> and{" "}
+              <b className="text-ink-2">{LISTED_COUNT.BSE.toLocaleString("en-IN")} BSE</b> listed shares.
+            </p>
+          ) : null}
           {list.length === 0 ? (
-            <div className="p-10 text-center text-sm text-muted">Nothing matches “{q}”.</div>
+            <div className="p-10 text-center text-sm text-muted">
+              {term ? `Nothing matches “${term}”. Try the company name or its NSE / BSE ticker.` : tab === "HELD" ? "You don’t hold anything yet." : "Nothing here yet."}
+            </div>
           ) : (
             <ul className="divide-y divide-line-soft">
               {list.map((i) => (
@@ -158,7 +185,9 @@ function InstrumentRow({ inst, selected, heldQty, onSelect }: { inst: Instrument
             {heldQty ? <span className="rounded-md bg-ink px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-white">Held</span> : null}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted">
-            {inst.exchange} · {inst.symbol.replace("MF-", "AMFI ")} <SourceTag source={q?.source} stale={q?.stale} />
+            {inst.exchange} · {tickerOf(inst)}
+            {inst.lotSize > 1 && inst.assetClass === "EQUITY" ? <span>· lot {inst.lotSize.toLocaleString("en-IN")}</span> : null}{" "}
+            <SourceTag source={q?.source} stale={q?.stale} />
           </div>
         </div>
         {q ? (
@@ -227,6 +256,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
             <div className="flex items-center gap-1.5 text-xs text-muted">
               <span className="h-2 w-2 rounded-full" style={{ background: ASSET_CLASS_COLOR[inst.assetClass] }} />
               {ASSET_CLASS_LABEL[inst.assetClass]} · {inst.exchange}
+              {inst.assetClass === "EQUITY" ? ` · ${tickerOf(inst)}` : ""}
             </div>
             <div className="mt-0.5 truncate font-serif text-xl">{inst.name}</div>
           </div>
@@ -314,7 +344,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
                       {l}
                     </button>
                   ))
-                : <span className="text-xs text-muted">You don’t hold any {inst.symbol} yet.</span>}
+                : <span className="text-xs text-muted">You don’t hold any {tickerOf(inst)} yet.</span>}
           </div>
         </div>
 

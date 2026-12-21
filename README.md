@@ -14,15 +14,15 @@ All free, no API keys. Each quote shows its source in the app (**Live**, **NAV**
 
 | Asset class | Source |
 |---|---|
-| NSE equities and ETFs | Yahoo Finance (`SYMBOL.NS`), may be delayed up to 15 min |
-| BSE equities | Yahoo Finance (`SYMBOL.BO`), may be delayed up to 15 min |
+| NSE equities (main board + SME) and ETFs | Yahoo Finance (`SYMBOL.NS`), may be delayed up to 15 min |
+| BSE equities (all equity groups + SME) | Yahoo Finance (`SYMBOL.BO`), may be delayed up to 15 min |
 | Mutual funds | AMFI daily NAV via mfapi.in |
 | Gold, silver | COMEX futures × live USD/INR, per gram / kg, plus 6% import duty |
 | Crude, natural gas | NYMEX futures × USD/INR, per barrel / mmBtu |
 | Copper, aluminium | COMEX futures × USD/INR, per kg |
 | Zinc | Simulated (no free live benchmark) |
 
-The whole board is fetched in one batched call and shared for 15 s. If a live feed drops, the last good price (kept in Supabase) is shown as **Paused** and trading on that instrument waits until the feed returns, so nobody can trade on a stale price.
+Only what is needed is priced: the featured board, everything anyone in the class holds, and the search results on a student's screen, in batched calls of 20, each price shared for 15 s. If a live feed drops, the last good price (kept in Supabase) is shown as **Paused** and trading on that instrument waits until the feed returns, so nobody can trade on a stale price.
 
 ## Sign in
 
@@ -37,7 +37,7 @@ Faculty sessions are an HMAC-signed, httpOnly cookie checked by `src/proxy.ts`; 
 
 **Students**
 - Home: live portfolio value, overall and 24h return, value chart vs the ₹1 Cr line, rank, league, level and streak, daily quests, allocation, holdings with live price flashes.
-- Trade: search and filter 36 instruments, order ticket (bottom sheet on mobile) with quick-amount chips, estimated fill, brokerage and slippage, review → confirm, fresh-quote execution. Enforces cash, no shorting, lots, fractional rules, NSE/BSE/MCX hours (IST), challenge dates and faculty freeze.
+- Trade: every share listed on NSE and BSE (about 7,300, searchable by name or ticker; a featured board of 36 instruments before you search), order ticket (bottom sheet on mobile) with quick-amount chips, estimated fill, brokerage and slippage, review → confirm, fresh-quote execution. Enforces cash, no shorting, lots, fractional rules, NSE/BSE/MCX hours (IST), challenge dates and faculty freeze.
 - Ranks: podium, sort by value / % return / last 24h / XP, rank-move arrows, leagues, live trading-floor feed.
 - Rewards: 10 levels, 17 badges (bronze/silver/gold), 3 daily quests, streak calendar, XP log.
 - History: holdings, filterable trades, own CSV export.
@@ -84,3 +84,4 @@ supabase/migrations/        Postgres schema, RLS lockdown, get_state() and apply
 1. **Price source**: pick a licensed feed (see research doc), add an adapter in `src/lib/prices/`, switch with `PRICE_PROVIDER_*`.
 2. **Supabase**: connected. Run the migration on a new project and set the env vars ([guide](docs/SUPABASE.md)).
 3. Update the 2027 NSE/MCX holiday lists from the official circulars.
+4. Refresh the share list every few weeks for new listings: `node scripts/update-universe.mjs`, then commit `src/lib/universe.json`. It reads NSE's and BSE's own listing files and bhavcopies, and leaves out any share the free price feed can't price live (mostly thinly traded SME stocks).

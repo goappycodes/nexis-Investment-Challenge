@@ -1,5 +1,5 @@
 import { DEFAULT_CONFIG } from "../config";
-import { INSTRUMENTS, getInstrument } from "../instruments";
+import { FEATURED, getInstrument } from "../instruments";
 import type { Transaction } from "../portfolio";
 import { mockPrice } from "../prices/mock";
 import { round2 } from "../prices/types";
@@ -50,7 +50,7 @@ export function createSeedState(quotes: Quotes, now = new Date()): AppState {
     const picks = 3 + Math.floor(rand(si) * 4);
     const used = new Set<string>();
     for (let k = 0; k < picks; k++) {
-      const inst = INSTRUMENTS[Math.floor(rand(si * 31 + k) * INSTRUMENTS.length)];
+      const inst = FEATURED[Math.floor(rand(si * 31 + k) * FEATURED.length)];
       if (used.has(inst.symbol)) continue;
       const q = quotes.get(inst.symbol);
       if (!q) continue;

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { questBoard } from "@/lib/data/engine";
 import { formatINR, formatQty } from "@/lib/format";
-import { ASSET_CLASS_COLOR } from "@/lib/instruments";
+import { ASSET_CLASS_COLOR, getInstrument } from "@/lib/instruments";
 import type { Position } from "@/lib/portfolio";
 import { IconFlame } from "./icons";
 import { useApp } from "./providers/app";
@@ -105,7 +105,7 @@ export function HoldingsCard({ positions, limit }: { positions: Position[]; limi
             const q = quotes.get(p.symbol);
             return (
               <li key={p.symbol}>
-                <Link href={`/trade?symbol=${p.symbol}`} className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-paper">
+                <Link href={`/trade?symbol=${encodeURIComponent(p.symbol)}`} className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-paper">
                   <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: ASSET_CLASS_COLOR[p.assetClass] }} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
@@ -113,6 +113,7 @@ export function HoldingsCard({ positions, limit }: { positions: Position[]; limi
                       <SourceTag source={q?.source} stale={q?.stale} />
                     </div>
                     <div className="num text-xs text-muted">
+                      {p.assetClass === "EQUITY" ? `${getInstrument(p.symbol)?.exchange ?? ""} · ` : ""}
                       {formatQty(p.qty)} {p.unit}s · avg {formatINR(p.avgCost)}
                     </div>
                   </div>

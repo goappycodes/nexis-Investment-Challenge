@@ -7,7 +7,7 @@ import { HoldingsCard } from "@/components/student-widgets";
 import { Button, Card, Delta, EmptyState, Segmented, SectionTitle, Skeleton } from "@/components/ui";
 import { download, toCsv } from "@/lib/csv";
 import { formatIST, formatINR, formatQty } from "@/lib/format";
-import { ASSET_CLASS_COLOR, getInstrument } from "@/lib/instruments";
+import { ASSET_CLASS_COLOR, getInstrument, tickerOf } from "@/lib/instruments";
 import { buildPositions } from "@/lib/portfolio";
 
 export default function HistoryPage() {
@@ -99,6 +99,7 @@ export default function HistoryPage() {
                       <span className="truncate font-medium">{inst?.name ?? t.symbol}</span>
                     </div>
                     <div className="num text-xs text-muted">
+                      {inst?.assetClass === "EQUITY" ? `${inst.exchange} · ${tickerOf(inst)} · ` : ""}
                       {formatQty(t.qty)} @ {formatINR(t.price)} · {formatIST(t.at)}
                     </div>
                   </div>

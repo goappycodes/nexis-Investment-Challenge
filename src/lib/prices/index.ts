@@ -1,6 +1,6 @@
 import "server-only";
 import { db, supabaseEnabled } from "../db/client";
-import { INSTRUMENTS, type AssetClass, type Instrument } from "../instruments";
+import { FEATURED, getInstrument, type AssetClass, type Instrument } from "../instruments";
 import { mfapiProvider } from "./mfapi";
 import { mockProvider } from "./mock";
 import type { PriceProvider, Quote } from "./types";
@@ -8,7 +8,7 @@ import { makeYahooProvider, yahooSupports } from "./yahoo";
 
 export type { Quote } from "./types";
 
-const yahooProvider = makeYahooProvider(INSTRUMENTS);
+const yahooProvider = makeYahooProvider();
 
 const PROVIDERS: Record<string, PriceProvider> = {
   mock: mockProvider,
@@ -64,7 +64,18 @@ async function recall(symbols: string[]) {
   return found;
 }
 
-export async function getQuotes(instruments: Instrument[] = INSTRUMENTS): Promise<Map<string, Quote>> {
+/** Known instruments for these keys (unknown keys are dropped), at most `max`. */
+export function instrumentsFor(symbols: Iterable<string>, max = 600): Instrument[] {
+  const out = new Map<string, Instrument>();
+  for (const s of symbols) {
+    const inst = getInstrument(s);
+    if (inst) out.set(s, inst);
+    if (out.size >= max) break;
+  }
+  return [...out.values()];
+}
+
+export async function getQuotes(instruments: Instrument[] = FEATURED): Promise<Map<string, Quote>> {
   const groups = new Map<PriceProvider, Instrument[]>();
   for (const inst of instruments) {
     const p = providerFor(inst);

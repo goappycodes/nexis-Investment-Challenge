@@ -14,9 +14,11 @@ import { makeQuote, type PriceProvider, type Quote } from "./types";
  * Instruments with no reliable free benchmark (e.g. zinc) are left out and
  * stay on the clearly-labelled simulated feed.
  *
- * Every instrument is fetched in one batched call (up to 20 symbols each) and
- * shared for 15 s, so any number of students polling costs Yahoo only a few
- * requests a minute. Yahoo data can be delayed by up to ~15 minutes.
+ * Only the instruments actually asked for are fetched (what someone holds or
+ * is looking at, out of ~7,500 listed shares), in batched calls of up to 20
+ * symbols. Each price is shared for 15 s, so any number of students polling
+ * costs Yahoo only a few requests a minute. Yahoo data can be delayed by up
+ * to ~15 minutes.
  */
 
 const TROY_OZ_G = 31.1034768;
@@ -43,8 +45,9 @@ const BENCHMARKS: Record<string, Benchmark> = {
 };
 
 function yahooSymbol(inst: Instrument) {
-  if (inst.exchange === "NSE") return `${inst.symbol}.NS`;
-  if (inst.exchange === "BSE") return `${inst.symbol}.BO`;
+  // The exchange ticker, not the internal key (BSE:ABB -> ABB.BO, NSE:TITAN -> TITAN.NS).
+  if (inst.exchange === "NSE") return `${inst.ticker ?? inst.symbol}.NS`;
+  if (inst.exchange === "BSE") return `${inst.ticker ?? inst.symbol}.BO`;
   return BENCHMARKS[inst.symbol]?.yahoo ?? null;
 }
 
@@ -78,35 +81,36 @@ async function fetchBatch(symbols: string[]): Promise<Map<string, Raw>> {
   return out;
 }
 
-const ALL_SYMBOLS = (insts: Instrument[]) => [...new Set([FX, ...insts.map(yahooSymbol).filter((s): s is string => !!s)])];
+/** Per-symbol cache, shared across requests on this server instance. null = Yahoo has no price. */
+const cache = new Map<string, { at: number; raw: Raw | null }>();
+const inflight = new Map<string, Promise<void>>();
 
-let board: { at: number; data: Map<string, Raw> } | null = null;
-let inflight: Promise<Map<string, Raw>> | null = null;
-
-/** The whole board, shared across requests on this server instance. */
-async function getBoard(universe: Instrument[]) {
-  if (board && Date.now() - board.at < FRESH_MS) return board.data;
-  inflight ??= (async () => {
-    const symbols = ALL_SYMBOLS(universe);
-    const chunks: string[][] = [];
-    for (let i = 0; i < symbols.length; i += 20) chunks.push(symbols.slice(i, i + 20));
-    const parts = await Promise.allSettled(chunks.map(fetchBatch));
-    const data = new Map<string, Raw>();
-    for (const p of parts) if (p.status === "fulfilled") for (const [k, v] of p.value) data.set(k, v);
-    if (!data.size) throw new Error(parts.find((p) => p.status === "rejected")?.reason ?? "Yahoo returned no prices");
-    board = { at: Date.now(), data };
-    return data;
-  })().finally(() => {
-    inflight = null;
-  });
-  return inflight;
+/** Fetch whatever isn't fresh, 20 symbols a call, joining calls already in flight. */
+async function ensureFresh(symbols: string[]) {
+  const now = Date.now();
+  const need = symbols.filter((s) => !inflight.has(s) && !(now - (cache.get(s)?.at ?? 0) < FRESH_MS));
+  for (let i = 0; i < need.length; i += 20) {
+    const chunk = need.slice(i, i + 20);
+    const p = fetchBatch(chunk)
+      .then((data) => {
+        const at = Date.now();
+        for (const s of chunk) cache.set(s, { at, raw: data.get(s) ?? null });
+      })
+      .catch((err) => console.error("Yahoo batch failed", chunk.length, err instanceof Error ? err.message : err))
+      .finally(() => chunk.forEach((s) => inflight.delete(s)));
+    for (const s of chunk) inflight.set(s, p);
+  }
+  await Promise.all([...new Set(symbols.map((s) => inflight.get(s)).filter(Boolean))]);
 }
 
-export function makeYahooProvider(universe: Instrument[]): PriceProvider {
+export function makeYahooProvider(): PriceProvider {
   return {
     id: "yahoo",
     async getQuotes(instruments) {
-      const data = await getBoard(universe);
+      const wanted = instruments.map(yahooSymbol).filter((s): s is string => !!s);
+      if (instruments.some((i) => BENCHMARKS[i.symbol])) wanted.push(FX);
+      await ensureFresh([...new Set(wanted)]);
+      const data = { get: (s: string) => cache.get(s)?.raw ?? undefined };
       const fx = data.get(FX);
       const quotes: Quote[] = [];
       for (const inst of instruments) {

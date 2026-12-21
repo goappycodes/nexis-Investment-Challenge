@@ -17,6 +17,7 @@ import { applyOp, backupReasonFor, type Actor, type Op } from "@/lib/data/ops";
 import { createSeedState } from "@/lib/data/seed";
 import type { AppState, GameEvent, Session } from "@/lib/data/types";
 import { todayIST } from "@/lib/game/quests";
+import { FEATURED } from "@/lib/instruments";
 import type { MarketStatus } from "@/lib/market-hours";
 import type { TradeRequest, Transaction } from "@/lib/portfolio";
 import type { Quote } from "@/lib/prices/types";
@@ -49,6 +50,8 @@ type AppCtx = {
   loginFaculty: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   refreshQuotes: () => Promise<void>;
+  /** Also keep live prices for these (e.g. search results on screen). Replaces the previous list. */
+  watch: (symbols: string[]) => void;
   sync: () => Promise<void>;
 };
 
@@ -64,8 +67,15 @@ const POLL_MS = 10_000;
 const SYNC_MS = 12_000;
 const SNAPSHOT_MS = 10 * 60_000;
 
-async function fetchBoard(symbols?: string[]): Promise<QuoteBoard> {
-  const res = await fetch(`/api/quotes${symbols ? `?symbols=${symbols.join(",")}` : ""}`, { cache: "no-store" });
+const FEATURED_SYMBOLS = FEATURED.map((i) => i.symbol);
+
+async function fetchBoard(symbols: string[]): Promise<QuoteBoard> {
+  const res = await fetch("/api/quotes", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ symbols }),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`Prices unavailable (HTTP ${res.status})`);
   return res.json();
 }
@@ -89,6 +99,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const syncFailures = useRef(0);
 
   const quotes = useMemo(() => new Map((board?.quotes ?? []).map((q) => [q.symbol, q])), [board]);
+
+  // Which prices to keep live: the featured board, everything anyone in the
+  // class holds (leaderboard values), and whatever is on screen.
+  const [watched, setWatched] = useState<string[]>([]);
+  const watch = useCallback((symbols: string[]) => {
+    setWatched((prev) => (prev.length === symbols.length && prev.every((s, i) => s === symbols[i]) ? prev : symbols));
+  }, []);
+  const heldKey = useMemo(() => [...new Set(state?.transactions.map((t) => t.symbol) ?? [])].sort().join(","), [state]);
+  const wanted = useMemo(
+    () => [...new Set([...FEATURED_SYMBOLS, ...(heldKey ? heldKey.split(",") : []), ...watched])],
+    [heldKey, watched],
+  );
+  const wantedRef = useRef(wanted);
+  const fetchedKey = useRef("");
 
   const track = useCallback(<T,>(p: Promise<T>) => {
     setBusy((b) => b + 1);
@@ -120,8 +144,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---- quotes: cached paint, then poll ----------------------------------
   const refreshQuotes = useCallback(async () => {
+    fetchedKey.current = wantedRef.current.join(",");
     try {
-      const b = await fetchBoard();
+      const b = await fetchBoard(wantedRef.current);
       setBoard(b);
       localStore.cacheQuotes(b);
       if (failures.current >= 2) snack.show({ kind: "success", title: "Live prices are back" });
@@ -150,6 +175,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [refreshQuotes]);
+
+  // New symbols to price (a search, a fresh holding): fetch shortly, not at the next poll.
+  useEffect(() => {
+    wantedRef.current = wanted;
+    if (wanted.join(",") === fetchedKey.current) return;
+    const id = setTimeout(() => refreshQuotes(), 250);
+    return () => clearTimeout(id);
+  }, [wanted, refreshQuotes]);
 
   // ---- Supabase mode: keep the cached copy in sync with the database --------
   const sync = useCallback(async () => {
@@ -363,6 +396,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loginFaculty,
     logout,
     refreshQuotes,
+    watch,
     sync,
   };
 

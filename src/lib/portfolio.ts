@@ -1,5 +1,5 @@
 import type { ChallengeConfig } from "./config";
-import { ASSET_CLASS_LABEL, getInstrument, type AssetClass, type Instrument } from "./instruments";
+import { ASSET_CLASS_LABEL, getInstrument, tickerOf, type AssetClass, type Instrument } from "./instruments";
 import { istParts, statusFor } from "./market-hours";
 import { round2, type Quote } from "./prices/types";
 
@@ -200,9 +200,9 @@ export function checkTrade(
 
   const qty = Number(req.qty);
   if (!Number.isFinite(qty) || qty <= 0) return { ok: false, error: "Quantity must be greater than zero." };
-  if (!inst.fractional && !Number.isInteger(qty)) return { ok: false, error: `${inst.symbol} trades in whole ${inst.unit}s.` };
+  if (!inst.fractional && !Number.isInteger(qty)) return { ok: false, error: `${tickerOf(inst)} trades in whole ${inst.unit}s.` };
   if (!inst.fractional && qty % inst.lotSize !== 0)
-    return { ok: false, error: `${inst.symbol} trades in lots of ${inst.lotSize} ${inst.unit}s.` };
+    return { ok: false, error: `${tickerOf(inst)} trades in lots of ${inst.lotSize} ${inst.unit}s.` };
 
   const { fillPrice, fees } = tradeCosts(config, inst, req.side, quote.price, qty);
   const value = fillPrice * qty;

@@ -1,16 +1,15 @@
 import { connection, type NextRequest } from "next/server";
-import { INSTRUMENTS } from "@/lib/instruments";
+import { FEATURED } from "@/lib/instruments";
 import { amfiStatus, mcxStatus, nseStatus } from "@/lib/market-hours";
-import { getQuotes } from "@/lib/prices";
+import { getQuotes, instrumentsFor } from "@/lib/prices";
 
 /**
- * Live quote board. `?symbols=GOLD,TCS` limits it to a few instruments
- * (used right before placing an order, so fills use a fresh price).
+ * Live quotes. With no symbols: the featured board. `?symbols=GOLD,TCS` (or
+ * POST {"symbols": [...]}, for long lists) prices exactly those: what the
+ * class holds plus what a student is looking at, out of every listed share.
  */
-export async function GET(request: NextRequest) {
-  await connection();
-  const wanted = request.nextUrl.searchParams.get("symbols")?.split(",").filter(Boolean);
-  const list = wanted?.length ? INSTRUMENTS.filter((i) => wanted.includes(i.symbol)) : INSTRUMENTS;
+async function board(wanted: string[] | undefined) {
+  const list = wanted?.length ? instrumentsFor(wanted) : FEATURED;
   const quotes = await getQuotes(list);
   return Response.json(
     {
@@ -20,4 +19,16 @@ export async function GET(request: NextRequest) {
     },
     { headers: { "cache-control": "no-store" } },
   );
+}
+
+export async function GET(request: NextRequest) {
+  await connection();
+  return board(request.nextUrl.searchParams.get("symbols")?.split(",").filter(Boolean));
+}
+
+export async function POST(request: NextRequest) {
+  await connection();
+  const body = (await request.json().catch(() => null)) as { symbols?: unknown } | null;
+  const symbols = Array.isArray(body?.symbols) ? body.symbols.filter((s): s is string => typeof s === "string") : undefined;
+  return board(symbols);
 }
