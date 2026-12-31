@@ -17,11 +17,20 @@ export function ValueChart({
   baseline,
   height = 140,
   dark = false,
+  startLabel,
+  formatValue = (v) => formatINR(v, { whole: true }),
+  formatTime = (t) => formatIST(t).replace(/:\d\d (am|pm) IST/, " $1"),
+  emptyText = "Your chart fills in as the market moves.",
 }: {
   points: ValuePoint[];
   baseline: number;
   height?: number;
   dark?: boolean;
+  /** Label on the dashed baseline; defaults to "Start ₹x". Pass null to hide it. */
+  startLabel?: string | null;
+  formatValue?: (v: number) => string;
+  formatTime?: (t: number) => string;
+  emptyText?: string;
 }) {
   const gid = useId().replace(/:/g, "");
   const ref = useRef<SVGSVGElement>(null);
@@ -49,7 +58,7 @@ export function ValueChart({
   if (!geo) {
     return (
       <div className={`grid place-items-center text-xs ${dark ? "text-white/50" : "text-muted"}`} style={{ height }}>
-        Your chart fills in as the market moves.
+        {emptyText}
       </div>
     );
   }
@@ -113,16 +122,18 @@ export function ValueChart({
           ["--tw-ring-color" as string]: dark ? "var(--color-night)" : "var(--color-surface)",
         }}
       />
-      <span className={`pointer-events-none absolute right-0 text-[10px] ${dark ? "text-white/45" : "text-muted"}`} style={{ top: `calc(${(geo.baseY / H) * 100}% - 14px)` }}>
-        Start {formatCompactINR(baseline)}
-      </span>
+      {startLabel !== null ? (
+        <span className={`pointer-events-none absolute right-0 text-[10px] ${dark ? "text-white/45" : "text-muted"}`} style={{ top: `calc(${(geo.baseY / H) * 100}% - 14px)` }}>
+          {startLabel ?? `Start ${formatCompactINR(baseline)}`}
+        </span>
+      ) : null}
       {hp ? (
         <div
           className={`pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs shadow-xl ${dark ? "bg-white text-night" : "bg-night text-white"}`}
           style={{ left: `clamp(70px, ${(geo.x(hp.t) / W) * 100}%, calc(100% - 70px))` }}
         >
-          <div className="num font-semibold">{formatINR(hp.v, { whole: true })}</div>
-          <div className="opacity-60">{formatIST(hp.t).replace(/:\d\d (am|pm) IST/, " $1")}</div>
+          <div className="num font-semibold">{formatValue(hp.v)}</div>
+          <div className="opacity-60">{formatTime(hp.t)}</div>
         </div>
       ) : null}
     </div>

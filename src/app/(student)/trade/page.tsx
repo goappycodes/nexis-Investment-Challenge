@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { IconSearch } from "@/components/icons";
 import { useApp } from "@/components/providers/app";
 import { useMe } from "@/components/providers/selectors";
+import { PriceHistory } from "@/components/PriceHistory";
 import { useSnackbar } from "@/components/providers/snackbar";
 import { AnimatedNumber, Button, Card, Delta, MarketPills, Segmented, Skeleton, SourceTag } from "@/components/ui";
 import { formatCompactINR, formatINR, formatQty } from "@/lib/format";
@@ -302,6 +303,8 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
         ) : (
           <Skeleton className="mt-3 h-9 w-40" />
         )}
+
+        <PriceHistory inst={inst} quote={q} />
 
         <div className={`mt-3 rounded-xl px-3 py-2 text-xs font-medium ${status.open ? "bg-gain-soft text-gain" : "bg-paper-2 text-muted"}`}>
           {status.market} · {status.label}

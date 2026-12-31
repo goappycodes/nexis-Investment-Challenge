@@ -23,7 +23,7 @@ import { makeQuote, type PriceProvider, type Quote } from "./types";
 
 const TROY_OZ_G = 31.1034768;
 const LB_PER_KG = 2.20462262;
-const FX = "USDINR=X";
+export const FX = "USDINR=X";
 const FRESH_MS = 15_000;
 /** A benchmark that hasn't traded for a week is treated as unavailable. */
 const MAX_AGE_MS = 7 * 24 * 3600_000;
@@ -33,9 +33,9 @@ function duty() {
   return Number.isFinite(d) && d >= 0 && d < 1 ? d : 0.06;
 }
 
-type Benchmark = { yahoo: string; label: string; toInr: (usd: number, fx: number) => number };
+export type Benchmark = { yahoo: string; label: string; toInr: (usd: number, fx: number) => number };
 
-const BENCHMARKS: Record<string, Benchmark> = {
+export const BENCHMARKS: Record<string, Benchmark> = {
   GOLD: { yahoo: "GC=F", label: "COMEX gold", toInr: (p, fx) => ((p * fx) / TROY_OZ_G) * (1 + duty()) },
   SILVER: { yahoo: "SI=F", label: "COMEX silver", toInr: (p, fx) => ((p * fx * 1000) / TROY_OZ_G) * (1 + duty()) },
   CRUDEOIL: { yahoo: "CL=F", label: "NYMEX WTI crude", toInr: (p, fx) => p * fx },
@@ -44,7 +44,7 @@ const BENCHMARKS: Record<string, Benchmark> = {
   ALUMINIUM: { yahoo: "ALI=F", label: "COMEX aluminium", toInr: (p, fx) => (p * fx) / 1000 },
 };
 
-function yahooSymbol(inst: Instrument) {
+export function yahooSymbol(inst: Instrument) {
   // The exchange ticker, not the internal key (BSE:ABB -> ABB.BO, NSE:TITAN -> TITAN.NS).
   if (inst.exchange === "NSE") return `${inst.ticker ?? inst.symbol}.NS`;
   if (inst.exchange === "BSE") return `${inst.ticker ?? inst.symbol}.BO`;
