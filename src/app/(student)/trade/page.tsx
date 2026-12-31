@@ -100,7 +100,7 @@ function TradeInner() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <Card className="p-0">
-          <div className="sticky top-16 z-10 space-y-3 rounded-t-3xl border-b border-line-soft bg-white/95 p-4 backdrop-blur">
+          <div className="sticky top-16 z-10 space-y-3 rounded-t-3xl border-b border-line-soft bg-surface/95 p-4 backdrop-blur">
             <label className="relative block">
               <IconSearch width={18} height={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
               <input
@@ -163,7 +163,7 @@ function TradeInner() {
       <AnimatePresence>
         {inst ? (
           <motion.div className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <button aria-label="Close" className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={() => setSelected(null)} />
+            <button aria-label="Close" className="absolute inset-0 bg-night/60 backdrop-blur-[2px]" onClick={() => setSelected(null)} />
             <motion.div
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
@@ -173,7 +173,7 @@ function TradeInner() {
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.6 }}
               onDragEnd={(_, info) => info.offset.y > 120 && setSelected(null)}
-              className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-white pb-[env(safe-area-inset-bottom)]"
+              className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-surface pb-[env(safe-area-inset-bottom)]"
             >
               <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-paper-3" />
               <Ticket key={inst.symbol} inst={inst} onClose={() => setSelected(null)} sheet />
@@ -195,7 +195,7 @@ function InstrumentRow({ inst, selected, heldQty, onSelect }: { inst: Instrument
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate font-medium">{inst.name}</span>
-            {heldQty ? <span className="rounded-md bg-ink px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-white">Held</span> : null}
+            {heldQty ? <span className="rounded-md bg-ink px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-paper">Held</span> : null}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted">
             {inst.exchange} · {tickerOf(inst)}
@@ -407,7 +407,7 @@ function Ticket({ inst, onClose, sheet }: { inst: Instrument; onClose: () => voi
         {warnings.length ? (
           <ul className="mt-3 space-y-1.5">
             {warnings.map((w) => (
-              <li key={w.id} className="rounded-xl bg-[#fff6dc] px-3 py-2 text-xs leading-relaxed text-[#7a5300]">
+              <li key={w.id} className="rounded-xl bg-warn-soft px-3 py-2 text-xs leading-relaxed text-warn">
                 {w.message} <span className="opacity-75">Rule {w.rule}: {rule(w.rule).title}</span>
               </li>
             ))}

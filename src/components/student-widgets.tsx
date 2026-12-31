@@ -55,7 +55,7 @@ export function QuestCard({ studentId }: { studentId: string }) {
         kicker="Daily quests"
         title="Today's missions"
         action={
-          <span className="num rounded-full bg-lime px-2.5 py-1 text-xs font-bold text-ink">
+          <span className="num rounded-full bg-lime px-2.5 py-1 text-xs font-bold text-night">
             {doneCount}/{quests.length}
           </span>
         }
@@ -63,7 +63,7 @@ export function QuestCard({ studentId }: { studentId: string }) {
       <ul className="space-y-2.5">
         {quests.map(({ quest, progress, done, xp }) => (
           <li key={quest.id} className={`flex items-center gap-3 rounded-2xl border p-3 transition ${done ? "border-lime/60 bg-lime/10" : "border-line-soft"}`}>
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base ${done ? "bg-lime text-ink" : "bg-paper-2"}`}>
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base ${done ? "bg-lime text-night" : "bg-paper-2"}`}>
               {done ? <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }}>✓</motion.span> : quest.icon}
             </span>
             <div className="min-w-0 flex-1">
@@ -91,7 +91,7 @@ export function HoldingsCard({ positions, limit }: { positions: Position[]; limi
           kicker="Holdings"
           title={`${positions.length} position${positions.length === 1 ? "" : "s"}`}
           action={
-            <Link href="/trade" className="rounded-xl bg-ink px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-ink-2">
+            <Link href="/trade" className="rounded-xl bg-ink px-3.5 py-2 text-sm font-semibold text-paper transition hover:bg-ink-2">
               Trade
             </Link>
           }

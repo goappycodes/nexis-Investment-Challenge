@@ -14,14 +14,19 @@ export function Logo({ dark = false, compact = false }: { dark?: boolean; compac
       {compact ? (
         <Image src="/brand/nexis-icon.png" alt="NEXIS" width={30} height={29} priority />
       ) : (
-        <Image
-          src={dark ? "/brand/nexis-logo-white.png" : "/brand/nexis-logo-dark.png"}
-          alt="NEXIS"
-          width={92}
-          height={24}
-          priority
-          className="h-[18px] w-auto sm:h-5"
-        />
+        <>
+          <Image
+            src={dark ? "/brand/nexis-logo-white.png" : "/brand/nexis-logo-dark.png"}
+            alt="NEXIS"
+            width={92}
+            height={24}
+            priority
+            className={`h-[18px] w-auto sm:h-5 ${dark ? "" : "dark:hidden"}`}
+          />
+          {dark ? null : (
+            <Image src="/brand/nexis-logo-white.png" alt="NEXIS" width={92} height={24} priority className="hidden h-[18px] w-auto sm:h-5 dark:block" />
+          )}
+        </>
       )}
       <span className={`h-5 w-px ${dark ? "bg-white/20" : "bg-line"}`} />
       <span className={`kicker !text-[0.62rem] leading-tight ${dark ? "text-white/70" : "text-ink-2"}`}>
@@ -37,7 +42,7 @@ export function Logo({ dark = false, compact = false }: { dark?: boolean; compac
 /* ---------------- layout ---------------- */
 
 export function Card({ children, className = "", as: As = "div" }: { children: ReactNode; className?: string; as?: "div" | "section" }) {
-  return <As className={`rounded-3xl border border-line-soft bg-white p-5 shadow-[0_1px_0_rgba(11,12,16,0.03),0_8px_24px_-12px_rgba(11,12,16,0.08)] ${className}`}>{children}</As>;
+  return <As className={`rounded-3xl border border-line-soft bg-surface p-5 shadow-[0_1px_0_rgba(11,12,16,0.03),0_8px_24px_-12px_rgba(11,12,16,0.08)] ${className}`}>{children}</As>;
 }
 
 export function SectionTitle({ kicker, title, action }: { kicker?: string; title: ReactNode; action?: ReactNode }) {
@@ -64,12 +69,12 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ink" | "ghost" | "outline" | "gain" | "loss" | "lime"; size?: "sm" | "md" | "lg" }) {
   const v = {
     primary: "bg-crimson text-white hover:bg-crimson-deep shadow-lg shadow-crimson/25",
-    ink: "bg-ink text-white hover:bg-ink-2",
+    ink: "bg-ink text-paper hover:bg-ink-2",
     ghost: "text-ink-2 hover:bg-paper-2",
-    outline: "border border-line bg-white text-ink hover:border-ink/40",
+    outline: "border border-line bg-surface text-ink hover:border-ink/40",
     gain: "bg-gain text-white hover:brightness-110 shadow-lg shadow-gain/25",
     loss: "bg-loss text-white hover:brightness-110 shadow-lg shadow-loss/25",
-    lime: "bg-lime text-ink hover:brightness-95",
+    lime: "bg-lime text-night hover:brightness-95",
   }[variant];
   const s = { sm: "h-8 px-3 text-xs", md: "h-10 px-4 text-sm", lg: "h-12 px-5 text-base" }[size];
   return (
@@ -185,8 +190,8 @@ export function XpBar({ xp, dark = false, compact = false }: { xp: number; dark?
 export function LevelBadge({ xp, size = "md" }: { xp: number; size?: "sm" | "md" }) {
   const info = levelInfo(xp);
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full bg-ink font-semibold text-white ${size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"}`}>
-      <span className="grid h-4 w-4 place-items-center rounded-full bg-lime text-[10px] font-bold text-ink">{info.level}</span>
+    <span className={`inline-flex items-center gap-1.5 rounded-full bg-night font-semibold text-white ${size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"}`}>
+      <span className="grid h-4 w-4 place-items-center rounded-full bg-lime text-[10px] font-bold text-night">{info.level}</span>
       {info.title}
     </span>
   );
@@ -233,10 +238,10 @@ export function SourceTag({ source, stale }: { source?: string; stale?: boolean 
   if (!source) return null;
   const kind = stale ? "stale" : source.startsWith("mock") ? "sim" : source.includes("NAV") ? "nav" : "live";
   const look = {
-    sim: ["Sim", "bg-amber-100 text-amber-800", "Simulated price: no free live feed for this instrument"],
-    stale: ["Paused", "bg-zinc-200 text-zinc-700", "Live feed briefly unavailable: showing the last known price. Trading resumes when it returns."],
-    nav: ["NAV", "bg-sky-100 text-sky-800", `Price source: ${source}`],
-    live: ["Live", "bg-emerald-100 text-emerald-800", `Price source: ${source} (may be delayed up to 15 min)`],
+    sim: ["Sim", "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300", "Simulated price: no free live feed for this instrument"],
+    stale: ["Paused", "bg-zinc-200 text-zinc-700 dark:bg-white/10 dark:text-zinc-300", "Live feed briefly unavailable: showing the last known price. Trading resumes when it returns."],
+    nav: ["NAV", "bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-300", `Price source: ${source}`],
+    live: ["Live", "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300", `Price source: ${source} (may be delayed up to 15 min)`],
   }[kind];
   return (
     <span title={look[2]} className={`rounded-md px-1.5 py-px text-[9px] font-bold uppercase tracking-wider ${look[1]}`}>
@@ -291,8 +296,8 @@ export function Segmented<T extends string>({
           className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
             value === o.value
               ? dark
-                ? "bg-white text-ink shadow"
-                : "bg-white text-ink shadow-sm"
+                ? "bg-white text-night shadow"
+                : "bg-surface text-ink shadow-sm dark:bg-paper-3"
               : dark
                 ? "text-white/60 hover:text-white"
                 : "text-muted hover:text-ink"

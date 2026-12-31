@@ -48,7 +48,7 @@ export default function LeaderboardPage() {
           <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Leaderboard</h1>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white">⏳ {daysLeft(state.config.endDate)} days left</span>
+          <span className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-paper">⏳ {daysLeft(state.config.endDate)} days left</span>
           <span className="flex items-center gap-1.5 rounded-full bg-gain-soft px-3 py-1.5 text-xs font-semibold text-gain">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gain" /> Live
           </span>
@@ -85,7 +85,7 @@ export default function LeaderboardPage() {
               </div>
               <div className="mt-3 max-w-full truncate text-sm font-semibold">{r.student.name.split(" ")[0]}</div>
               <div className="num text-xs text-muted">{metric(r)}</div>
-              <div className={`mt-2 w-full rounded-t-2xl ${h} grain relative overflow-hidden ${idx === 0 ? "bg-ink" : "bg-ink-2"}`}>
+              <div className={`mt-2 w-full rounded-t-2xl ${h} grain relative overflow-hidden ${idx === 0 ? "bg-night" : "bg-night-2"}`}>
                 <div className="absolute inset-x-0 top-3 font-serif text-3xl text-white/90 sm:text-4xl">{idx + 1}</div>
               </div>
             </motion.div>

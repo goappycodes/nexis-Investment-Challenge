@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { InstallButton, ThemeToggle } from "@/components/app-chrome";
 import { useApp } from "@/components/providers/app";
 import { useSnackbar } from "@/components/providers/snackbar";
 import { Avatar, Button, Logo, Segmented, Skeleton } from "@/components/ui";
@@ -40,7 +41,7 @@ export default function StudentLoginPage() {
   return (
     <div className="grid min-h-dvh bg-paper lg:grid-cols-[1.05fr_1fr]">
       {/* Editorial side */}
-      <section className="grain relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col">
+      <section className="grain relative hidden overflow-hidden bg-night p-12 text-white lg:flex lg:flex-col">
         <Logo dark />
         <div className="relative mt-auto max-w-lg">
           <p className="kicker text-crimson">Semester 4 · OUTCLASS project</p>
@@ -69,8 +70,14 @@ export default function StudentLoginPage() {
 
       {/* Sign-in side */}
       <section className="flex flex-col px-5 py-8 sm:px-10 lg:px-16 lg:py-12">
-        <div className="lg:hidden">
-          <Logo />
+        <div className="flex items-center justify-between gap-3">
+          <div className="lg:hidden">
+            <Logo />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <InstallButton />
+            <ThemeToggle />
+          </div>
         </div>
         <div className="mx-auto my-auto w-full max-w-md pt-10 lg:pt-0">
           <p className="kicker text-crimson">Student sign-in</p>
@@ -108,7 +115,7 @@ export default function StudentLoginPage() {
                         onClick={() => enter(s.rollNo, s.pin || DEMO_PIN)}
                         disabled={Boolean(pending)}
                         aria-busy={pending === s.rollNo}
-                        className="group flex items-center gap-3 rounded-2xl border border-line-soft bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-md"
+                        className="group flex items-center gap-3 rounded-2xl border border-line-soft bg-surface p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-md"
                       >
                         <Avatar name={s.name} hue={s.hue} size={38} />
                         <span className="min-w-0">

@@ -86,7 +86,7 @@ export default function FacultyLoginPage() {
                   setEmail(demo.email);
                   setPassword(demo.password);
                 }}
-                className="mt-3 rounded-lg bg-lime px-3 py-1.5 text-xs font-semibold text-ink"
+                className="mt-3 rounded-lg bg-lime px-3 py-1.5 text-xs font-semibold text-night"
               >
                 Fill demo credentials
               </button>

@@ -29,11 +29,11 @@ export function useSnackbar() {
 }
 
 const STYLES: Record<SnackKind, string> = {
-  success: "bg-ink text-white",
+  success: "bg-night text-white",
   error: "bg-loss text-white",
-  info: "bg-ink-2 text-white",
-  xp: "bg-lime text-ink",
-  achievement: "bg-gradient-to-r from-ink to-ink-3 text-white ring-1 ring-lime/50",
+  info: "bg-night-2 text-white",
+  xp: "bg-lime text-night",
+  achievement: "bg-gradient-to-r from-night to-night-3 text-white ring-1 ring-lime/50",
   levelup: "bg-gradient-to-r from-crimson to-oxblood text-white",
 };
 
@@ -87,11 +87,11 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, y: 12, scale: 0.96, transition: { duration: 0.18 } }}
               transition={{ type: "spring", stiffness: 420, damping: 32 }}
               role={s.kind === "error" ? "alert" : "status"}
-              className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 shadow-2xl shadow-ink/20 ${STYLES[s.kind]}`}
+              className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 shadow-2xl shadow-night/20 ${STYLES[s.kind]}`}
             >
               <span
                 className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base font-bold ${
-                  s.kind === "xp" ? "bg-ink text-lime" : "bg-white/12"
+                  s.kind === "xp" ? "bg-night text-lime" : "bg-white/12"
                 }`}
               >
                 {s.icon ?? DEFAULT_ICON[s.kind]}
@@ -106,7 +106,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
                     s.action!.onClick();
                     dismiss(s.id);
                   }}
-                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${s.kind === "xp" ? "bg-ink text-lime" : "bg-white/15 hover:bg-white/25"}`}
+                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${s.kind === "xp" ? "bg-night text-lime" : "bg-white/15 hover:bg-white/25"}`}
                 >
                   {s.action.label}
                 </button>

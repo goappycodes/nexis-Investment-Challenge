@@ -5,6 +5,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { levelInfo } from "@/lib/game/levels";
+import { AppearancePicker, InstallButton, ThemeToggle } from "./app-chrome";
 import { IconClock, IconFlame, IconHome, IconLogout, IconSpark, IconTrade, IconTrophy } from "./icons";
 import { useApp } from "./providers/app";
 import { useMe } from "./providers/selectors";
@@ -54,34 +55,37 @@ export function StudentShell({ children }: { children: ReactNode }) {
                 className={`relative rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${active(href) ? "text-ink" : "text-muted hover:text-ink"}`}
               >
                 {active(href) ? (
-                  <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-white shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                  <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-surface shadow-sm dark:bg-paper-3" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
                 ) : null}
                 <span className="relative">{label}</span>
                 <Pending />
               </Link>
             ))}
           </nav>
-          {me ? <AccountMenu onLogout={async () => { await logout(); router.replace("/login"); }} /> : <Skeleton className="h-10 w-32 rounded-full" />}
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {me ? <AccountMenu onLogout={async () => { await logout(); router.replace("/login"); }} /> : <Skeleton className="h-10 w-32 rounded-full" />}
+          </div>
         </div>
       </header>
 
       {announcement ? (
-        <div className="border-b border-line-soft bg-ink text-white">
+        <div className="border-b border-line-soft bg-night text-white">
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 text-sm sm:px-6">
-            <span className="kicker shrink-0 rounded-full bg-lime px-2 py-0.5 !text-[10px] text-ink">Faculty</span>
+            <span className="kicker shrink-0 rounded-full bg-lime px-2 py-0.5 !text-[10px] text-night">Faculty</span>
             <p className="line-clamp-2 text-white/85">{announcement}</p>
           </div>
         </div>
       ) : null}
       {state?.config.tradingFrozen ? (
-        <div className="bg-amber-100 text-amber-900">
+        <div className="bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
           <div className="mx-auto max-w-6xl px-4 py-2 text-sm font-medium sm:px-6">Trading is paused by the faculty. You can still view your portfolio.</div>
         </div>
       ) : null}
 
       <main className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-6 md:pb-16">{children}</main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-5">
           {TABS.map(({ href, label, Icon }) => (
             <Link key={href} href={href} className={`relative flex flex-col items-center gap-0.5 pb-2 pt-2.5 text-[10.5px] font-semibold ${active(href) ? "text-ink" : "text-muted"}`}>
@@ -120,7 +124,7 @@ function AccountMenu({ onLogout }: { onLogout: () => void }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex items-center gap-2.5 rounded-full border border-line-soft bg-white py-1 pl-1 pr-3 shadow-sm transition hover:border-line"
+        className="flex items-center gap-2.5 rounded-full border border-line-soft bg-surface py-1 pl-1 pr-3 shadow-sm transition hover:border-line"
       >
         <Avatar name={me.student.name} hue={me.student.hue} size={32} />
         <span className="hidden text-left sm:block">
@@ -140,7 +144,7 @@ function AccountMenu({ onLogout }: { onLogout: () => void }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className="absolute right-0 top-12 z-50 w-64 origin-top-right rounded-2xl border border-line-soft bg-white p-2 shadow-2xl shadow-ink/10"
+            className="absolute right-0 top-12 z-50 w-64 origin-top-right rounded-2xl border border-line-soft bg-surface p-2 shadow-2xl shadow-night/10"
           >
             <div className="flex items-center gap-3 rounded-xl p-2.5">
               <Avatar name={me.student.name} hue={me.student.hue} size={40} />
@@ -152,6 +156,11 @@ function AccountMenu({ onLogout }: { onLogout: () => void }) {
             <div className="mx-2.5 mb-2 mt-1 rounded-xl bg-paper-2 px-3 py-2 text-xs text-muted">
               Progress is saved on this device automatically.
             </div>
+            <div className="px-2.5 pb-2 pt-1">
+              <div className="kicker mb-1.5 !text-[10px] text-muted">Appearance</div>
+              <AppearancePicker />
+            </div>
+            <InstallButton variant="menu" onDone={() => setOpen(false)} />
             <button role="menuitem" onClick={onLogout} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-2 hover:bg-paper-2">
               <IconLogout width={18} height={18} /> Sign out
             </button>

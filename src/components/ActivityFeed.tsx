@@ -26,7 +26,7 @@ export function ActivityFeed({ state, limit = 14, dark = false, highlight }: { s
             >
               <span className="relative">
                 <Avatar name={s.name} hue={s.hue} size={32} />
-                <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-white text-[9px] shadow">{a.icon}</span>
+                <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-surface text-[9px] shadow">{a.icon}</span>
               </span>
               <div className="min-w-0 flex-1 text-sm leading-snug">
                 <span className="font-semibold">{s.name.split(" ")[0]}</span> <span className={dark ? "text-white/65" : "text-ink-2"}>{a.text}</span>

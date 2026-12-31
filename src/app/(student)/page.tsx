@@ -40,7 +40,7 @@ export default function HomePage() {
       </motion.div>
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <motion.section initial="hidden" animate="show" custom={1} variants={rise} className="grain relative overflow-hidden rounded-3xl bg-ink p-5 text-white shadow-2xl shadow-ink/20 sm:p-7">
+        <motion.section initial="hidden" animate="show" custom={1} variants={rise} className="grain relative overflow-hidden rounded-3xl bg-night p-5 text-white shadow-2xl shadow-night/20 sm:p-7">
           <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-crimson/30 blur-3xl" />
           <div className="relative flex flex-wrap items-start justify-between gap-3">
             <div>

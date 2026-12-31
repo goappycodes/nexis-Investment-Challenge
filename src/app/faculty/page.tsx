@@ -58,7 +58,7 @@ export default function FacultyConsole() {
           <Logo dark />
           <nav className="hidden gap-1 rounded-2xl bg-white/5 p-1 md:flex">
             {TABS.map(({ id, label, Icon }) => (
-              <button key={id} onClick={() => setTab(id)} className={`relative flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${tab === id ? "text-ink" : "text-white/60 hover:text-white"}`}>
+              <button key={id} onClick={() => setTab(id)} className={`relative flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${tab === id ? "text-night" : "text-white/60 hover:text-white"}`}>
                 {tab === id ? <motion.span layoutId="fac-pill" className="absolute inset-0 rounded-xl bg-white" transition={{ type: "spring", stiffness: 500, damping: 38 }} /> : null}
                 <Icon width={16} height={16} className="relative" />
                 <span className="relative">{label}</span>
@@ -134,7 +134,7 @@ function DarkButton({ children, variant = "ghost", className = "", ...p }: React
     ghost: "bg-white/6 text-white hover:bg-white/12",
     primary: "bg-crimson text-white hover:bg-crimson-deep",
     danger: "border border-crimson/50 text-[#ff8aa1] hover:bg-crimson/15",
-    lime: "bg-lime text-ink hover:brightness-95",
+    lime: "bg-lime text-night hover:brightness-95",
   }[variant];
   return (
     <button {...p} className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition active:scale-[0.97] disabled:opacity-40 ${v} ${className}`}>
@@ -157,7 +157,7 @@ function Toggle({ checked, onChange, label, hint, danger }: { checked: boolean; 
         onClick={() => onChange(!checked)}
         className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? (danger ? "bg-crimson" : "bg-lime") : "bg-white/15"}`}
       >
-        <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 35 }} className={`absolute top-1 h-5 w-5 rounded-full shadow ${checked ? (danger ? "bg-white" : "bg-ink") : "bg-white"}`} style={{ left: checked ? 24 : 4 }} />
+        <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 35 }} className={`absolute top-1 h-5 w-5 rounded-full shadow ${checked ? (danger ? "bg-white" : "bg-night") : "bg-white"}`} style={{ left: checked ? 24 : 4 }} />
       </button>
     </label>
   );

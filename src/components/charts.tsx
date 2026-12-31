@@ -56,7 +56,7 @@ export function ValueChart({
 
   const last = points[points.length - 1];
   const up = last.v >= baseline;
-  const stroke = dark ? (up ? "#d5fe00" : "#ff6b86") : up ? "#0f7a45" : "#c81e3a";
+  const stroke = dark ? (up ? "#d5fe00" : "#ff6b86") : up ? "var(--color-gain)" : "var(--color-loss)";
   const hp = hover !== null ? points[hover] : null;
 
   const onMove = (clientX: number) => {
@@ -96,11 +96,11 @@ export function ValueChart({
             <stop offset="100%" stopColor={stroke} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <line x1={0} x2={W} y1={geo.baseY} y2={geo.baseY} stroke={dark ? "rgba(255,255,255,0.25)" : "rgba(11,12,16,0.2)"} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+        <line x1={0} x2={W} y1={geo.baseY} y2={geo.baseY} stroke={dark ? "rgba(255,255,255,0.25)" : "var(--color-line)"} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
         <path d={geo.area} fill={`url(#${gid})`} />
         <path d={geo.line} fill="none" stroke={stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         {hp ? (
-          <line x1={geo.x(hp.t)} x2={geo.x(hp.t)} y1={0} y2={H} stroke={dark ? "rgba(255,255,255,0.4)" : "rgba(11,12,16,0.3)"} vectorEffect="non-scaling-stroke" />
+          <line x1={geo.x(hp.t)} x2={geo.x(hp.t)} y1={0} y2={H} stroke={dark ? "rgba(255,255,255,0.4)" : "var(--color-muted)"} vectorEffect="non-scaling-stroke" />
         ) : null}
       </svg>
       {/* end-point dot as HTML so it stays round under preserveAspectRatio="none" */}
@@ -110,7 +110,7 @@ export function ValueChart({
           left: `${((hp ? geo.x(hp.t) : W) / W) * 100}%`,
           top: `${((hp ? geo.y(hp.v) : geo.y(last.v)) / H) * 100}%`,
           background: stroke,
-          ["--tw-ring-color" as string]: dark ? "#0b0c10" : "#ffffff",
+          ["--tw-ring-color" as string]: dark ? "var(--color-night)" : "var(--color-surface)",
         }}
       />
       <span className={`pointer-events-none absolute right-0 text-[10px] ${dark ? "text-white/45" : "text-muted"}`} style={{ top: `calc(${(geo.baseY / H) * 100}% - 14px)` }}>
@@ -118,7 +118,7 @@ export function ValueChart({
       </span>
       {hp ? (
         <div
-          className={`pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs shadow-xl ${dark ? "bg-white text-ink" : "bg-ink text-white"}`}
+          className={`pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs shadow-xl ${dark ? "bg-white text-night" : "bg-night text-white"}`}
           style={{ left: `clamp(70px, ${(geo.x(hp.t) / W) * 100}%, calc(100% - 70px))` }}
         >
           <div className="num font-semibold">{formatINR(hp.v, { whole: true })}</div>
